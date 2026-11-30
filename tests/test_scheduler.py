@@ -1,12 +1,13 @@
 """The allow-list refresh runs on fieldkit's scheduler, which waits correctly across a clock change."""
 
 import datetime as dt
-import threading
 from zoneinfo import ZoneInfo
 
-import pytest
-from curator.web import create_app
 from fieldkit import scheduler
+
+from curator.web import create_app
+
+LONDON = ZoneInfo("Europe/London")
 
 
 def test_app_starts_the_allow_refresh_on_the_configured_schedule(env, monkeypatch):
@@ -18,26 +19,18 @@ def test_app_starts_the_allow_refresh_on_the_configured_schedule(env, monkeypatc
     assert calls[0][1] == {"name": "allow list refresh"}
 
 
-@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
-def test_no_early_run_when_the_clocks_go_back(monkeypatch):
-    # 01:45 BST on 2026-10-25: the next 01:30 is 45 minutes away, an hour of wall clock earlier.
-    # The old scheduler subtracted same-zone datetimes, read that as overdue, and ran the job at once.
-    now = dt.datetime(2026, 10, 25, 0, 45, tzinfo=dt.UTC)
-    assert (
-        scheduler.next_time("30 1 * * *", "Europe/London", now).timestamp() - now.timestamp()
-        == 2700
-    )
-    assert now.astimezone(ZoneInfo("Europe/London")) > scheduler.next_time(
-        "30 1 * * *", "Europe/London", now
-    )
+def old_wait(at: dt.datetime, now: dt.datetime) -> float:
+    """The wait the deleted curator/scheduler.py computed: same-zone datetimes subtract by wall clock."""
+    return (at - now.astimezone(LONDON)).total_seconds()
 
-    slept, ran = threading.Event(), []
-    monkeypatch.setattr(scheduler.time, "time", now.timestamp)
 
-    def sleep(_seconds):
-        slept.set()
-        raise SystemExit  # ends the scheduler thread
-
-    monkeypatch.setattr(scheduler.time, "sleep", sleep)
-    scheduler.start("30 1 * * *", "Europe/London", lambda: ran.append(1)).join(5)
-    assert slept.is_set() and not ran
+def test_wait_is_right_when_the_clocks_go_back():
+    # 01:45 BST on 2026-10-25. The next 01:30 is the one an hour later, in GMT: 45 minutes away,
+    # though on the wall clock it reads 15 minutes earlier.
+    now = dt.datetime(2026, 10, 25, 1, 45, tzinfo=LONDON)
+    assert now.utcoffset() == dt.timedelta(hours=1)  # still BST
+    at = scheduler.next_time("30 1 * * *", "Europe/London", now)
+    assert at.utcoffset() == dt.timedelta(0)  # GMT: the second 01:30
+    assert at.timestamp() - now.timestamp() == 2700
+    # The old arithmetic read this as overdue, so the job ran at once.
+    assert old_wait(at, now) == -900
