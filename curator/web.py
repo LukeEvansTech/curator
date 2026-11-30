@@ -272,7 +272,7 @@ def create_app(
             refreshing.release()
 
     if start_scheduler:
-        from . import scheduler
+        from fieldkit import scheduler
 
         scheduler.start(s.allow_schedule, s.timezone, refresh_all, name="allow list refresh")
         threading.Thread(target=refresh_all, name="allow-first-read", daemon=True).start()

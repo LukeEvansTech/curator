@@ -16,7 +16,13 @@ LABEL org.opencontainers.image.source="https://github.com/LukeEvansTech/curator"
 
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# git: pip installs fieldkit from its tag. Not version-pinned: the base image digest fixes the
+# Debian release, and a pinned point version vanishes from the mirror after a security update.
+# hadolint ignore=DL3008
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && pip install --no-cache-dir -r requirements.txt \
+    && apt-get purge -y git && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY curator ./curator
 
