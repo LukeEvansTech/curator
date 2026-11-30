@@ -5,9 +5,8 @@ import threading
 from zoneinfo import ZoneInfo
 
 import pytest
-from fieldkit import scheduler
-
 from curator.web import create_app
+from fieldkit import scheduler
 
 
 def test_app_starts_the_allow_refresh_on_the_configured_schedule(env, monkeypatch):
@@ -33,9 +32,9 @@ def test_no_early_run_when_the_clocks_go_back(monkeypatch):
     )
 
     slept, ran = threading.Event(), []
-    monkeypatch.setattr(scheduler.time, "time", lambda: now.timestamp())
+    monkeypatch.setattr(scheduler.time, "time", now.timestamp)
 
-    def sleep(seconds):
+    def sleep(_seconds):
         slept.set()
         raise SystemExit  # ends the scheduler thread
 
