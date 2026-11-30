@@ -3,9 +3,8 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from fieldkit import scheduler
-
 from curator.web import create_app
+from fieldkit import scheduler
 
 LONDON = ZoneInfo("Europe/London")
 
