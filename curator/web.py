@@ -26,6 +26,8 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from fieldkit import metrics
+from fieldkit.metrics import Family
 from starlette.concurrency import run_in_threadpool
 
 from . import allow, api, buttons, ingest, lists, review
@@ -206,7 +208,7 @@ def create_app(
         at = moment(stamp) if isinstance(stamp, str) else None
         if not at:
             return "never"
-        secs = (dt.datetime.now(dt.timezone.utc) - at).total_seconds()
+        secs = (dt.datetime.now(dt.UTC) - at).total_seconds()
         if secs < 3600:
             return f"{max(int(secs // 60), 0)} min ago"
         if secs < 86400 * 2:
@@ -326,31 +328,28 @@ def create_app(
         listed = sum(len(doc[k]) for k in ("going", "later", "kept", "needs_you"))
         return {"ok": True, "library": library, "document": doc_id, "new": new, "titles": listed}
 
-    # --- health ---
-    @app.get("/health")
-    def health() -> dict:
-        return {"ok": True, "version": s.version}
-
-    @app.get("/metrics", response_class=PlainTextResponse)
-    def metrics() -> str:
-        lines = [
-            "# HELP curator_last_document_timestamp_seconds When the newest accepted review "
-            "document for a library arrived.",
-            "# TYPE curator_last_document_timestamp_seconds gauge",
-        ]
-        rows: dict[str, list[str]] = {
-            "curator_documents_total": ["# TYPE curator_documents_total counter"],
-            "curator_going_titles": ["# TYPE curator_going_titles gauge"],
-            "curator_going_gigabytes": ["# TYPE curator_going_gigabytes gauge"],
-            "curator_allow_refresh_ok": ["# TYPE curator_allow_refresh_ok gauge"],
-            "curator_catalogue_titles": ["# TYPE curator_catalogue_titles gauge"],
-        }
-        for lib in LIBRARIES:
-            last = db.one(
-                "SELECT CAST(strftime('%s', received_at) AS INTEGER) AS t, count(*) OVER () AS n"
-                " FROM documents WHERE library = ? ORDER BY id DESC LIMIT 1",
+    # --- health and metrics ---
+    def last_document() -> Family:
+        """When each library's newest document arrived, as an integer second."""
+        rows = [
+            db.one(
+                "SELECT CAST(strftime('%s', received_at) AS INTEGER) AS t FROM documents "
+                "WHERE library = ? ORDER BY id DESC LIMIT 1",
                 lib,
             )
+            for lib in LIBRARIES
+        ]
+        return Family(
+            [({"library": lib}, r["t"] if r else 0) for lib, r in zip(LIBRARIES, rows)],
+            help="When the newest accepted review document for a library arrived.",
+        )
+
+    def gauges() -> dict[str, float | Family]:
+        per: dict[str, list[tuple[dict[str, str], float]]] = {
+            k: [] for k in ("documents", "titles", "gb", "ok", "catalogue")
+        }
+        for lib in LIBRARIES:
+            n = db.one("SELECT count(*) AS n FROM documents WHERE library = ?", lib)
             run = db.one(
                 "SELECT going_n, going_gb FROM runs WHERE library = ? "
                 "ORDER BY generated_at DESC LIMIT 1",
@@ -358,31 +357,30 @@ def create_app(
             )
             cat = db.one("SELECT count(*) AS n FROM catalogue WHERE library = ?", lib)
             ok = db.get(f"allow_refresh:{lib}", {}).get("ok")
-            label = f'{{library="{lib}"}}'
-            lines.append(
-                f"curator_last_document_timestamp_seconds{label} {last['t'] if last else 0}"
-            )
-            rows["curator_documents_total"].append(
-                f"curator_documents_total{label} {last['n'] if last else 0}"
-            )
-            rows["curator_going_titles"].append(
-                f"curator_going_titles{label} {run['going_n'] if run else 0}"
-            )
-            rows["curator_going_gigabytes"].append(
-                f"curator_going_gigabytes{label} {run['going_gb'] if run else 0}"
-            )
-            rows["curator_allow_refresh_ok"].append(
-                f"curator_allow_refresh_ok{label} {int(bool(ok))}"
-            )
-            rows["curator_catalogue_titles"].append(
-                f"curator_catalogue_titles{label} {cat['n'] if cat else 0}"
-            )
+            label = {"library": lib}
+            per["documents"].append((label, n["n"] if n else 0))
+            per["titles"].append((label, run["going_n"] if run else 0))
+            per["gb"].append((label, run["going_gb"] if run else 0))
+            per["ok"].append((label, int(bool(ok))))
+            per["catalogue"].append((label, cat["n"] if cat else 0))
         rejected = db.one("SELECT count(*) AS n FROM rejects")
-        for block in rows.values():
-            lines.extend(block)
-        lines.append("# TYPE curator_publish_rejected gauge")
-        lines.append(f"curator_publish_rejected {rejected['n'] if rejected else 0}")
-        return "\n".join(lines) + "\n"
+        return {
+            "documents_total": Family(per["documents"], kind="counter"),
+            "going_titles": Family(per["titles"]),
+            "going_gigabytes": Family(per["gb"]),
+            "allow_refresh_ok": Family(per["ok"]),
+            "catalogue_titles": Family(per["catalogue"]),
+            "publish_rejected": rejected["n"] if rejected else 0,
+        }
+
+    metrics.mount(
+        app,
+        "curator",
+        s.version,
+        last_document,
+        gauges,
+        last_success_name="last_document_timestamp_seconds",
+    )
 
     # --- This week ---
     def week_view(library: str, links: bool = True) -> dict:
@@ -395,7 +393,7 @@ def create_app(
             doc=doc, doc_id=doc_id, token=buttons.form_token(s.key(library), library, doc_id)
         )
         at = moment(doc["generated_at"])
-        view["stale"] = bool(at and (dt.datetime.now(dt.timezone.utc) - at).days >= s.stale_days)
+        view["stale"] = bool(at and (dt.datetime.now(dt.UTC) - at).days >= s.stale_days)
         view["run_key"] = ingest.run_key(doc, doc_id)
         view["imdb"] = imdb_ids(library) if links else {}
         view["marks"] = review.marks(db, library)
