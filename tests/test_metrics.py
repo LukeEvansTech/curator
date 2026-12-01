@@ -1,8 +1,10 @@
 """/metrics: the exact text the cluster's alert rules and dashboards read."""
 
+import re
+
 from conftest import KEYS, publish, sample, signed
 
-EXPECTED = (
+OLD_TEXT = (
     "# HELP curator_last_document_timestamp_seconds When the newest accepted review document for a library arrived.\n"
     "# TYPE curator_last_document_timestamp_seconds gauge\n"
     'curator_last_document_timestamp_seconds{library="film"} 1794729600\n'
@@ -27,6 +29,19 @@ EXPECTED = (
 )
 
 
+def samples(text: str) -> list[tuple[str, tuple[tuple[str, str], ...], float]]:
+    """Each sample line as (name, labels, float value)."""
+    out = []
+    for line in text.splitlines():
+        if line.startswith("#"):
+            continue
+        m = re.fullmatch(r"(\w+)(?:\{([^}]*)\})? (\S+)", line)
+        assert m, line
+        labels = tuple(tuple(p.split("=", 1)) for p in (m[2] or "").split(",") if p)
+        out.append((m[1], labels, float(m[3])))
+    return out
+
+
 def test_metrics_text_is_exactly_what_the_alert_rules_were_written_against(env):
     _, db, client, film, _ = env
     assert publish(client, "film", sample("film-v1")).status_code == 200
@@ -41,4 +56,11 @@ def test_metrics_text_is_exactly_what_the_alert_rules_were_written_against(env):
     db.run("UPDATE documents SET received_at = '2026-11-15 08:00:00' WHERE library = 'film'")
     db.run("UPDATE documents SET received_at = '2026-11-16 09:00:00' WHERE library = 'tv'")
     db.run("UPDATE runs SET going_gb = 12 WHERE library = 'tv'")
-    assert client.get("/metrics").text == EXPECTED
+    text = client.get("/metrics").text
+    # The one accepted difference: the shared library prints a whole-number float as "12", where
+    # the old code printed "12.0". Prometheus reads both as the same value.
+    assert text == re.sub(
+        r"^(curator_going_gigabytes\{[^}]*\} \d+)\.0$", r"\1", OLD_TEXT, flags=re.M
+    )
+    assert text != OLD_TEXT
+    assert samples(text) == samples(OLD_TEXT)
