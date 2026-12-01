@@ -15,6 +15,7 @@
 </dl>
 {% endfor %}
 <form class="stack" method="post" action="/allow/refresh"><button type="submit" {{ 'disabled' if running }}>{{ 'Reading the allow list…' if running else 'Read the allow list now' }}</button></form>
+{% if coverage %}<p class="meta">Last read: {{ coverage | join('; ') }}.</p>{% endif %}
 <p class="meta">The allow list is read on its own schedule too (cron <span class="num">{{ schedule }}</span>).{% if not public_url %} No public URL is set.{% endif %}</p>
 
 <h2 class="rule-head">Refused publishes <span class="n">{{ rejects | length }}</span></h2>

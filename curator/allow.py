@@ -5,9 +5,10 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import time
 
 from .arr import TAG_DELETE, TAGS, ArrError, TagClient
-from .db import DB
+from .db import DB, ledger
 from .ingest import LOCK
 
 log = logging.getLogger(__name__)
@@ -52,12 +53,50 @@ def decode(row) -> dict:
     return r
 
 
-def refresh(db: DB, library: str, client: TagClient) -> str:
-    """Replace one library's cached copy from its service. Returns a line for /ops."""
+def read(db: DB, library: str, client: TagClient) -> tuple[int | None, str]:
+    """Replace one library's cached copy from its service: (titles read, a line for /ops). The
+    count is None when the service could not be read."""
     # Under the lock the buttons hold, so a tag change cannot land between the read and the write
     # and then be wiped by an older snapshot.
     with LOCK:
         return _refresh(db, library, client)
+
+
+def refresh(db: DB, library: str, client: TagClient) -> str:
+    """Replace one library's cached copy from its service. Returns a line for /ops."""
+    return read(db, library, client)[1]
+
+
+def refresh_all(db: DB, clients: dict[str, TagClient], trigger: str = "schedule") -> dict[str, str]:
+    """Read every library under the run ledger's lock and record the run. {} when another read
+    holds the lock. A library that could not be read is a failed source, not an empty one.
+    """
+    with ledger.only(db) as mine:
+        if not mine:
+            return {}
+        run_id = ledger.start(db, trigger)  # no write transaction is open here
+        out: dict[str, str] = {}
+        error = None
+        try:
+            for library, client in clients.items():
+                began = time.monotonic()
+                try:
+                    count, out[library] = read(db, library, client)
+                except Exception as exc:  # recorded, then raised as it always was
+                    error = f"{library}: {exc}"
+                    ledger.source(db, run_id, library, error=str(exc))
+                    raise
+                ledger.source(
+                    db,
+                    run_id,
+                    library,
+                    count=count,
+                    error=None if count is not None else out[library],
+                    seconds=time.monotonic() - began,
+                )
+        finally:
+            ledger.finish(db, run_id, error=error)
+        return out
 
 
 def reconcile(db: DB, library: str, live: dict[str, frozenset[int]]) -> int:
@@ -79,7 +118,7 @@ def reconcile(db: DB, library: str, live: dict[str, frozenset[int]]) -> int:
     return closed
 
 
-def _refresh(db: DB, library: str, client: TagClient) -> str:
+def _refresh(db: DB, library: str, client: TagClient) -> tuple[int | None, str]:
     at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         titles = client.library()
@@ -87,7 +126,7 @@ def _refresh(db: DB, library: str, client: TagClient) -> str:
         result = {"at": at, "ok": False, "message": str(exc)}
         db.put(f"allow_refresh:{library}", result)
         log.warning("allow list refresh for %s failed: %s", library, exc)
-        return str(exc)
+        return None, str(exc)
     with db.tx() as c:
         c.execute("DELETE FROM catalogue WHERE library = ?", (library,))
         c.executemany(
@@ -119,7 +158,7 @@ def _refresh(db: DB, library: str, client: TagClient) -> str:
     )
     message = f"{len(titles):,} titles read"
     db.put(f"allow_refresh:{library}", {"at": at, "ok": True, "message": message})
-    return message
+    return len(titles), message
 
 
 def set_tags(db: DB, library: str, item_id: int, tag: str, present: bool) -> None:

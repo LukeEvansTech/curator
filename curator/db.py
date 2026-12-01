@@ -5,6 +5,10 @@ from __future__ import annotations
 import json
 
 from fieldkit.db import DB
+from fieldkit.runs import Ledger
+
+# The engine's run table is called `runs`, so the refresh ledger keeps its own beside it.
+ledger = Ledger(prefix="fk_")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -164,7 +168,7 @@ CREATE TABLE IF NOT EXISTS links (
     imdb_id TEXT NOT NULL,
     PRIMARY KEY (library, id)
 );
-"""
+""" + ledger.schema
 
 
 def count_rows(db: DB, sql: str, *args: object) -> int:

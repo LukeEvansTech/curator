@@ -27,6 +27,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fieldkit import metrics
+from fieldkit import runs as fk_runs
 from fieldkit.metrics import Family
 from starlette.concurrency import run_in_threadpool
 
@@ -42,7 +43,7 @@ from .arr import (
     sonarr,
 )
 from .config import Settings
-from .db import DB, SCHEMA, count_rows, latest_doc
+from .db import DB, SCHEMA, count_rows, latest_doc, ledger
 from .document import JUDGE_FIELDS, LIBRARIES, Invalid, find, moment, normalise, sign
 
 log = logging.getLogger(__name__)
@@ -155,7 +156,6 @@ def create_app(
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     tz = ZoneInfo(s.timezone)
     live_cache: dict[str, tuple[float, dict[str, frozenset[int]]]] = {}
-    refreshing = threading.Lock()
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -265,19 +265,16 @@ def create_app(
         live_cache[library] = (time.monotonic(), tags)
         return tags
 
-    def refresh_all() -> dict[str, str]:
-        if not refreshing.acquire(blocking=False):  # pylint: disable=consider-using-with
-            return {}
-        try:
-            return {lib: allow.refresh(db, lib, clients[lib]) for lib in LIBRARIES}
-        finally:
-            refreshing.release()
+    def refresh_all(trigger: str = "schedule") -> dict[str, str]:
+        return allow.refresh_all(db, {lib: clients[lib] for lib in LIBRARIES}, trigger)
 
     if start_scheduler:
         from fieldkit import scheduler
 
         scheduler.start(s.allow_schedule, s.timezone, refresh_all, name="allow list refresh")
-        threading.Thread(target=refresh_all, name="allow-first-read", daemon=True).start()
+        # A restart that cost a scheduled read does it now; no history reads once, as before.
+        if scheduler.missed(s.allow_schedule, s.timezone, ledger.last_started(db)):
+            threading.Thread(target=refresh_all, name="allow-first-read", daemon=True).start()
 
     def reject(library: str, status: int, reason: str, size: int) -> JSONResponse:
         name = library if library in LIBRARIES else "unknown"
@@ -881,7 +878,7 @@ def create_app(
 
     @app.post("/allow/refresh")
     def allow_refresh(request: Request, back: str = Form("/ops")):
-        if not refresh_all():
+        if not refresh_all("manual"):
             return problem(request, 409, "The allow list is already being read. Try again shortly.")
         return RedirectResponse("/allow" if back == "/allow" else "/ops", status_code=303)
 
@@ -933,6 +930,10 @@ def create_app(
                 }
             )
         rejects = db.all("SELECT * FROM rejects ORDER BY id DESC LIMIT 30")
+        last_run = db.one(
+            "SELECT id FROM fk_runs WHERE finished IS NOT NULL ORDER BY id DESC LIMIT 1"
+        )
+        coverage = ledger.coverage(db, last_run["id"]) if last_run else []
         return page(
             request,
             "ops.html",
@@ -941,7 +942,8 @@ def create_app(
             rejects=rejects,
             schedule=s.allow_schedule,
             public_url=s.public_url,
-            running=refreshing.locked(),
+            running=fk_runs.busy(db),
+            coverage=coverage,
         )
 
     return app

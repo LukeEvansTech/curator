@@ -54,8 +54,12 @@ def main(argv: list[str] | None = None) -> int:
         from .web import default_clients
 
         clients = default_clients(s)
-        for lib in LIBRARIES:
-            print(lib, allow.refresh(db, lib, clients[lib]))
+        done = allow.refresh_all(db, {lib: clients[lib] for lib in LIBRARIES}, "cli")
+        if not done:
+            print("another read is already running")
+            return 1
+        for lib, line in done.items():
+            print(lib, line)
         return 0
     return 2
 
