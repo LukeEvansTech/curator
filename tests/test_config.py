@@ -3,7 +3,6 @@
 # pylint: disable=redefined-outer-name,missing-function-docstring  # pytest fixtures, one-line tests
 
 import pytest
-
 from curator import config
 
 NAMES = [
