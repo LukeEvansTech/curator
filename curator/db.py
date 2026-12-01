@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import json
-import sqlite3
-from contextlib import contextmanager
-from pathlib import Path
-from typing import Any, Iterator
+
+from fieldkit.db import DB
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -169,61 +167,17 @@ CREATE TABLE IF NOT EXISTS links (
 """
 
 
-class DB:
-    def __init__(self, path: Path):
-        self.path = path
-        with self.tx() as c:
-            c.executescript(SCHEMA)
+def count_rows(db: DB, sql: str, *args: object) -> int:
+    """The first column of the first row, as a whole number: for `SELECT count(*)` queries."""
+    row = db.one(sql, *args)
+    return int(row[0]) if row and row[0] is not None else 0
 
-    @contextmanager
-    def tx(self) -> Iterator[sqlite3.Connection]:
-        c = sqlite3.connect(self.path, timeout=30)
-        c.row_factory = sqlite3.Row
-        c.execute("PRAGMA journal_mode=WAL")
-        try:
-            yield c
-            c.commit()
-        except BaseException:
-            c.rollback()
-            raise
-        finally:
-            c.close()
 
-    def all(self, sql: str, *args: Any) -> list[sqlite3.Row]:
-        with self.tx() as c:
-            return c.execute(sql, args).fetchall()
-
-    def one(self, sql: str, *args: Any) -> sqlite3.Row | None:
-        with self.tx() as c:
-            return c.execute(sql, args).fetchone()
-
-    def count(self, sql: str, *args: Any) -> int:
-        """The first column of the first row, as a whole number: for `SELECT count(*)` queries."""
-        row = self.one(sql, *args)
-        return int(row[0]) if row and row[0] is not None else 0
-
-    def run(self, sql: str, *args: Any) -> int:
-        with self.tx() as c:
-            cur = c.execute(sql, args)
-            return int(cur.lastrowid or 0)
-
-    def get(self, key: str, default: Any) -> Any:
-        row = self.one("SELECT value FROM kv WHERE key = ?", key)
-        return json.loads(row["value"]) if row else default
-
-    def put(self, key: str, value: Any) -> None:
-        self.run(
-            "INSERT INTO kv (key, value) VALUES (?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            key,
-            json.dumps(value),
-        )
-
-    def latest(self, library: str) -> tuple[int, dict] | None:
-        """The newest accepted document for a library, as (id, validated copy)."""
-        row = self.one(
-            "SELECT id, doc FROM documents WHERE library = ? "
-            "ORDER BY generated_at DESC, id DESC LIMIT 1",
-            library,
-        )
-        return (row["id"], json.loads(row["doc"])) if row else None
+def latest_doc(db: DB, library: str) -> tuple[int, dict] | None:
+    """The newest accepted document for a library, as (id, validated copy)."""
+    row = db.one(
+        "SELECT id, doc FROM documents WHERE library = ? "
+        "ORDER BY generated_at DESC, id DESC LIMIT 1",
+        library,
+    )
+    return (row["id"], json.loads(row["doc"])) if row else None

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from . import allow
 from .arr import TAG_DELETE, TAG_KEEP, TagClient, Unconfirmed
-from .db import DB
+from .db import DB, latest_doc
 from .document import find, moment
 from .ingest import LOCK
 
@@ -130,7 +130,7 @@ def _record(
 def listed(db: DB, key: str, library: str, item_id: int, token: str) -> tuple[int, str, dict]:
     """The latest document's id, with the section and entry it gives a title, for a press drawn
     from that document and no other. Call under LOCK."""
-    latest = db.latest(library)
+    latest = latest_doc(db, library)
     if latest is None:
         raise Refused(404, "No list has been published for that library yet.")
     doc_id, doc = latest
