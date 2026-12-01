@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from . import allow, config, ingest
-from .db import DB
+from .db import DB, SCHEMA
 from .document import LIBRARIES, Invalid, normalise
 
 
@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     s = config.load()
-    db = DB(s.db_path)
+    db = DB(s.db_path, SCHEMA)
 
     if a.cmd == "serve":
         import uvicorn

@@ -40,7 +40,7 @@ from .arr import (
     sonarr,
 )
 from .config import Settings
-from .db import DB
+from .db import DB, SCHEMA, count_rows, latest_doc
 from .document import JUDGE_FIELDS, LIBRARIES, Invalid, find, moment, normalise, sign
 
 log = logging.getLogger(__name__)
@@ -147,7 +147,7 @@ def create_app(
     clients: dict[str, TagClient] | None = None,
     start_scheduler: bool = False,
 ) -> FastAPI:
-    db = db or DB(s.db_path)
+    db = db or DB(s.db_path, SCHEMA)
     clients = clients or default_clients(s)
     app = FastAPI(title="curator", docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -386,7 +386,7 @@ def create_app(
 
     # --- This week ---
     def week_view(library: str, links: bool = True) -> dict:
-        latest = db.latest(library)
+        latest = latest_doc(db, library)
         view: dict[str, Any] = {"library": library, "doc": None, "live": None, "error": ""}
         if latest is None:
             return view
@@ -655,7 +655,7 @@ def create_app(
     @app.get("/runs", response_class=HTMLResponse)
     def runs(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
         lib = library if library in LIBRARIES else ""
-        count = db.count("SELECT count(*) FROM runs WHERE (? = '' OR library = ?)", lib, lib)
+        count = count_rows(db, "SELECT count(*) FROM runs WHERE (? = '' OR library = ?)", lib, lib)
         pages = max(1, -(-count // RUNS_PAGE))
         page_no = min(max(page_no, 1), pages)
         rows = db.all(
@@ -733,7 +733,7 @@ def create_app(
             raise HTTPException(404, "title not found")
         now_tags = live_or_none(library) if c else None
         cat = overlay(allow.decode(c), now_tags) if c else None
-        latest = db.latest(library)
+        latest = latest_doc(db, library)
         on_list = find(latest[1], item_id) if latest else None
         known = db.one("SELECT imdb_id FROM links WHERE library = ? AND id = ?", library, item_id)
         return page(
@@ -832,7 +832,7 @@ def create_app(
         if not adding:
             rows.sort(key=lambda row: not row["mine"])  # stable: by title within each half
         counts = {
-            lib_: db.count("SELECT count(*) FROM catalogue WHERE library = ?", lib_)
+            lib_: count_rows(db, "SELECT count(*) FROM catalogue WHERE library = ?", lib_)
             for lib_ in LIBRARIES
         }
         return page(
@@ -910,7 +910,7 @@ def create_app(
                 " WHERE d.library = ? ORDER BY d.id DESC LIMIT 1",
                 lib,
             )
-            count = db.count("SELECT count(*) FROM documents WHERE library = ?", lib)
+            count = count_rows(db, "SELECT count(*) FROM documents WHERE library = ?", lib)
             held: dict[str, int] = {}
             for r in db.all("SELECT tags FROM catalogue WHERE library = ?", lib):
                 for t in json.loads(r["tags"]):

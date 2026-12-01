@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any, Callable
 
-from .db import DB
+from .db import DB, count_rows
 from .document import moment
 
 
@@ -44,7 +44,9 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
     is a known library or empty for both."""
     now = dt.datetime.now(dt.timezone.utc)
     where = "WHERE (? = '' OR a.library = ?)"
-    count = db.count(f"SELECT count(*) FROM actions a {where}", library, library)  # nosec B608
+    count = count_rows(
+        db, f"SELECT count(*) FROM actions a {where}", library, library
+    )  # nosec B608
     pages = max(1, -(-count // per_page))
     page_no = min(max(page_no, 1), pages)
     rows = []
