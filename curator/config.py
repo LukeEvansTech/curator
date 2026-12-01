@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fieldkit.config import Common, env_float, env_int, env_str
+from fieldkit.config import env_float, env_int, env_str
 
 
 def _env(name: str, default: str = "") -> str:
@@ -15,12 +15,8 @@ def _env(name: str, default: str = "") -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    # fieldkit's shared settings. Only the public URL and link() come from it: its data
-    # directory, timezone and version treat a set-but-empty variable as unset, this app does not.
-    common: Common = field(
-        default_factory=lambda: Common.load("CURATOR"), repr=False, compare=False
-    )
     data_dir: Path = field(default_factory=lambda: Path(_env("CURATOR_DATA", "data")))
+    public_url: str = field(default_factory=lambda: _env("CURATOR_PUBLIC_URL").rstrip("/"))
     timezone: str = field(default_factory=lambda: _env("CURATOR_TZ", "Europe/London"))
     # Where the app reaches the two services' APIs (in-cluster URLs on the cluster).
     radarr_url: str = field(default_factory=lambda: env_str("RADARR_URL").rstrip("/"))
@@ -47,11 +43,6 @@ class Settings:
     version: str = field(default_factory=lambda: _env("APP_VERSION", "0.0.0-dev"))
 
     @property
-    def public_url(self) -> str:
-        """The address a browser reaches this app at, without a trailing slash."""
-        return self.common.public_url
-
-    @property
     def db_path(self) -> Path:
         """The SQLite file, inside the data directory."""
         return self.data_dir / "curator.db"
@@ -66,7 +57,7 @@ class Settings:
 
     def link(self, path: str) -> str:
         """An absolute link when a public URL is set, else the path."""
-        return self.common.link(path)
+        return f"{self.public_url}{path}" if self.public_url else path
 
 
 def load() -> Settings:

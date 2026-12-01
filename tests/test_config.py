@@ -146,6 +146,18 @@ def test_an_unusable_data_dir_stops_the_app_at_start(load, tmp_path):
         load(CURATOR_DATA=str(tmp_path / "file" / "sub"))
 
 
+def test_an_empty_data_dir_creates_nothing_when_data_is_a_file(load, tmp_path):
+    (tmp_path / "data").write_text("x")
+    s = load(CURATOR_DATA="")
+    assert s.data_dir.as_posix() == "."
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["data"]
+    assert (tmp_path / "data").is_file()
+
+
+def test_a_non_numeric_smtp_port_is_ignored(load):
+    assert load(CURATOR_SMTP_PORT="abc") == load()
+
+
 def test_variables_the_app_never_read_change_nothing(load):
     base = load()
     other = load(
