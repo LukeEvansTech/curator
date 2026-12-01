@@ -26,10 +26,9 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from starlette.concurrency import run_in_threadpool
-
 from fieldkit import metrics
 from fieldkit.metrics import Family
+from starlette.concurrency import run_in_threadpool
 
 from . import allow, api, buttons, ingest, lists, review
 from .arr import (
@@ -209,7 +208,7 @@ def create_app(
         at = moment(stamp) if isinstance(stamp, str) else None
         if not at:
             return "never"
-        secs = (dt.datetime.now(dt.timezone.utc) - at).total_seconds()
+        secs = (dt.datetime.now(dt.UTC) - at).total_seconds()
         if secs < 3600:
             return f"{max(int(secs // 60), 0)} min ago"
         if secs < 86400 * 2:
@@ -394,7 +393,7 @@ def create_app(
             doc=doc, doc_id=doc_id, token=buttons.form_token(s.key(library), library, doc_id)
         )
         at = moment(doc["generated_at"])
-        view["stale"] = bool(at and (dt.datetime.now(dt.timezone.utc) - at).days >= s.stale_days)
+        view["stale"] = bool(at and (dt.datetime.now(dt.UTC) - at).days >= s.stale_days)
         view["run_key"] = ingest.run_key(doc, doc_id)
         view["imdb"] = imdb_ids(library) if links else {}
         view["marks"] = review.marks(db, library)

@@ -60,7 +60,7 @@ def test_metrics_text_is_exactly_what_the_alert_rules_were_written_against(env):
     # The one accepted difference: the shared library prints a whole-number float as "12", where
     # the old code printed "12.0". Prometheus reads both as the same value.
     assert text == re.sub(
-        r"^(curator_going_gigabytes\{[^}]*\} \d+)\.0$", r"\1", OLD_TEXT, flags=re.M
+        r"^(curator_going_gigabytes\{[^}]*\} \d+)\.0$", r"\1", OLD_TEXT, flags=re.MULTILINE
     )
     assert text != OLD_TEXT
     assert samples(text) == samples(OLD_TEXT)
