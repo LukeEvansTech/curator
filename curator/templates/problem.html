@@ -1,7 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Not done · curator{% endblock %}
+{% block title %}Not done · Curator{% endblock %}
 {% block main %}
 <h1>Not done</h1>
-<div class="banner bad"><b>{{ status_code }}.</b> {{ message }}</div>
-<p class="links"><a class="button" href="{{ back or '/' }}">{{ 'Back to the review' if back else 'Back to This week' }}</a></p>
+<div class="panel"><div class="state error"><p><b class="num">{{ status_code }}</b> {{ message }}</p><a class="btn" href="{{ back or '/' }}">{{ 'Back to the review' if back else 'Back to This week' }}</a></div></div>
 {% endblock %}

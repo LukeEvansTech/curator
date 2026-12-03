@@ -1,25 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Ops · curator{% endblock %}
+{% block title %}Ops · Curator{% endblock %}
 {% block main %}
 <h1>Ops</h1>
 {% for l in libs %}
-<h2 class="rule-head">{{ names[l.library] }} <span class="n">{{ l.count }} document{{ '' if l.count == 1 else 's' }}</span></h2>
-<dl class="facts">
-  <div><dt>Last document</dt><dd>{% if l.last %}{{ l.last.received_at | ago }}{% if l.last.run_key %} · <a href="/run/{{ l.library }}/{{ l.last.run_key | urlencode }}">run</a>{% endif %}{% else %}<span class="bad-text">none yet</span>{% endif %}</dd></div>
-  {% if l.last %}<div><dt>Generated</dt><dd>{{ l.last.generated_at | when }}</dd></div>
-  <div><dt>Version · size</dt><dd class="num">v{{ l.last.version }} · {{ '{:,}'.format(l.last.size) }} bytes</dd></div>{% endif %}
-  <div><dt>Signing key</dt><dd>{{ 'set' if l.key else 'missing: publishes are refused' }}</dd></div>
-  <div><dt>Tags in {{ service[l.library] }} now</dt><dd>{% if l.live is not none %}cleanup-keep {{ l.live['cleanup-keep'] }} · cleanup-eligible {{ l.live['cleanup-eligible'] }}{% else %}<span class="bad-text">{{ l.error }}</span>{% endif %}</dd></div>
-  <div><dt>Tags as last read</dt><dd>{% if l.held %}{% for k, n in l.held.items() %}{{ k }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}none{% endif %}</dd></div>
-  <div><dt>Allow list read</dt><dd>{% if l.refresh %}{{ l.refresh.at | ago }}: <span class="{{ '' if l.refresh.ok else 'bad-text' }}">{{ l.refresh.message }}</span>{% else %}never{% endif %}</dd></div>
-</dl>
+<section class="panel">
+  <header><h2>{{ names[l.library] }}</h2><span class="muted"><span class="num">{{ l.count }}</span> document{{ '' if l.count == 1 else 's' }}</span></header>
+  <div class="pad"><dl class="facts">
+    <dt>Last document</dt><dd>{% if l.last %}{{ l.last.received_at | ago }}{% if l.last.run_key %} · <a href="/run/{{ l.library }}/{{ l.last.run_key | urlencode }}">run</a>{% endif %}{% else %}<span class="badge bad">None yet</span>{% endif %}</dd>
+    {% if l.last %}<dt>Generated</dt><dd>{{ l.last.generated_at | when }}</dd>
+    <dt>Version · size</dt><dd class="num">v{{ l.last.version }} · {{ '{:,}'.format(l.last.size) }} bytes</dd>{% endif %}
+    <dt>Signing key</dt><dd>{% if l.key %}<span class="badge ok">Set</span>{% else %}<span class="badge bad">Missing</span> publishes are refused{% endif %}</dd>
+    <dt>Tags in {{ service[l.library] }} now</dt><dd>{% if l.live is not none %}cleanup-keep <span class="num">{{ l.live['cleanup-keep'] }}</span> · cleanup-eligible <span class="num">{{ l.live['cleanup-eligible'] }}</span>{% else %}<span class="badge bad">{{ l.error }}</span>{% endif %}</dd>
+    <dt>Tags as last read</dt><dd>{% if l.held %}{% for k, n in l.held.items() %}{{ k }} <span class="num">{{ n }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% else %}none{% endif %}</dd>
+    <dt>Allow list read</dt><dd>{% if l.refresh %}{{ l.refresh.at | ago }}: {% if l.refresh.ok %}{{ l.refresh.message }}{% else %}<span class="badge bad">{{ l.refresh.message }}</span>{% endif %}{% else %}never{% endif %}</dd>
+  </dl></div>
+</section>
 {% endfor %}
-<form class="stack" method="post" action="/allow/refresh"><button type="submit" {{ 'disabled' if running }}>{{ 'Reading the allow list…' if running else 'Read the allow list now' }}</button></form>
-{% if coverage %}<p class="meta">Last read: {{ coverage | join('; ') }}.</p>{% endif %}
-<p class="meta">The allow list is read on its own schedule too (cron <span class="num">{{ schedule }}</span>).{% if not public_url %} No public URL is set.{% endif %}</p>
+<form method="post" action="/allow/refresh"><button class="btn primary" type="submit" {{ 'disabled' if running }}>{{ 'Reading the allow list…' if running else 'Read the allow list now' }}</button></form>
+{% if coverage %}<p class="muted">Last read: {{ coverage | join('; ') }}.</p>{% endif %}
+<p class="muted">The allow list is read on its own schedule too (cron <span class="num">{{ schedule }}</span>).{% if not public_url %} No public URL is set.{% endif %}</p>
 
-<h2 class="rule-head">Refused publishes <span class="n">{{ rejects | length }}</span></h2>
-{% if rejects %}
-<ul class="rows">{% for r in rejects %}<li><div class="top-line"><b>{{ r.status }} · {{ r.library }}</b><span class="meta">{{ r.at | when }}</span></div><p class="sub">{{ r.reason }} · {{ '{:,}'.format(r.size) }} bytes</p></li>{% endfor %}</ul>
-{% else %}<div class="empty"><p>No publish has been refused.</p></div>{% endif %}
+<section class="panel">
+  <header><h2>Refused publishes</h2><span class="muted num">{{ rejects | length }}</span></header>
+  {% for r in rejects %}<div class="item"><div><b><span class="num">{{ r.status }}</span> · {{ r.library }}</b><small>{{ r.at | when }} · {{ r.reason }} · <span class="num">{{ '{:,}'.format(r.size) }}</span> bytes</small></div></div>
+  {% else %}<div class="state"><p>No publish has been refused.</p></div>{% endfor %}
+</section>
 {% endblock %}

@@ -133,7 +133,7 @@ def test_a_card_shows_its_poster_and_links_to_imdb(env):
     assert publish(client, "film", sample("film-v1")).status_code == 200
     client.post("/allow/refresh")
     page = client.get("/").text
-    card = page.split('id="film-101"')[1].split("</li>")[0]
+    card = page.split('id="film-101"')[1].split("\n</div>")[0]
     assert 'src="/poster/film/101"' in card and 'loading="lazy"' in card
     assert card.count('href="https://www.imdb.com/title/tt0000101/"') == 2  # poster and rating
     assert card.count('rel="noopener noreferrer"') == 2
@@ -147,7 +147,7 @@ def test_a_title_with_no_known_id_links_to_an_imdb_search(env):
     _, _, client, *_ = env
     assert publish(client, "film", sample("film-v1")).status_code == 200
     client.post("/allow/refresh")
-    card = client.get("/").text.split('id="film-105"')[1].split("</li>")[0]
+    card = client.get("/").text.split('id="film-105"')[1].split("\n</div>")[0]
     assert 'href="https://www.imdb.com/find/?q=Ten+Brides+in+a+Lighthouse+1984&amp;s=tt"' in card
 
 
@@ -175,7 +175,7 @@ def test_the_title_page_and_the_lists_show_posters_too(env):
     assert publish(client, "film", sample("film-v1")).status_code == 200
     client.post("/allow/refresh")
     title = client.get("/title/film/101").text
-    assert 'src="/poster/film/101?w=500"' in title
+    assert 'src="/poster/film/101"' in title
     assert 'href="https://www.imdb.com/title/tt0000101/"' in title
     assert 'src="/poster/film/301"' in client.get("/allow").text
     deleted = client.get("/deleted").text

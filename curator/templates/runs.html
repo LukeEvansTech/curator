@@ -1,39 +1,29 @@
 {% extends "base.html" %}
-{% block title %}Runs · curator{% endblock %}
+{% block title %}Runs · Curator{% endblock %}
+{% from "_bits.html" import library_filter, pager %}
 {% block main %}
 <h1>Runs</h1>
-<form class="filters" method="get" action="/runs">
-  <label>Library
-    <select name="library">
-      <option value="">Both</option>
-      {% for k, n in names.items() %}<option value="{{ k }}" {{ 'selected' if library == k }}>{{ n }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>&nbsp;<button type="submit">Show</button></label>
-</form>
+{{ library_filter('/runs', library, 'Show') }}
 {% if runs %}
-<ul class="rows">
+<div class="panel"><div class="scroll" tabindex="0" role="region" aria-label="Runs"><table class="wide-table">
+  <thead><tr><th>Run</th><th>Mode</th><th class="r">Going</th><th class="r">Later</th><th class="r">Kept</th><th class="r">Need you</th><th class="r">Deleted</th><th>Judge</th></tr></thead>
+  <tbody>
   {% for r in runs %}
-  <li>
-    <div class="top-line">
-      <a href="/run/{{ r.library }}/{{ r.run_key | urlencode }}"><b>{{ names[r.library] }}</b> · {{ r.generated_at | when }}</a>
-      <span class="num {{ 'going-text' if r.going_n }}">{{ r.going_n }} going</span>
-    </div>
-    <p class="sub">{{ 'Act' if r.mode == 'act' else 'Dry run' }}{% if r.blocks != '[]' %} · <span class="bad-text">blocked</span>{% endif %}
-      · {{ r.later_n }} later · {{ r.kept_n }} kept · {{ r.needs_n }} need you · {{ r.deleted_n }} {{ 'deleted' if r.mode == 'act' else 'would have gone' }}
-      {% if r.judge_status %} · judge {{ r.judge_status }}{% endif %}
-      {% if r.tokens_in is not none or r.tokens_out is not none %} · {{ cost(r.tokens_in, r.tokens_out) }}{% endif %}</p>
-  </li>
+  <tr>
+    <td><b><a href="/run/{{ r.library }}/{{ r.run_key | urlencode }}">{{ names[r.library] }} · {{ r.generated_at | when }}</a></b></td>
+    <td data-label="Mode"><span class="badge">{{ 'Act' if r.mode == 'act' else 'Dry run' }}</span>{% if r.blocks != '[]' %} <span class="badge bad">Blocked</span>{% endif %}</td>
+    <td class="r num" data-label="Going">{{ r.going_n }}</td>
+    <td class="r num" data-label="Later">{{ r.later_n }}</td>
+    <td class="r num" data-label="Kept">{{ r.kept_n }}</td>
+    <td class="r num" data-label="Need you">{{ r.needs_n }}</td>
+    <td class="r num" data-label="{{ 'Deleted' if r.mode == 'act' else 'Would have gone' }}">{{ r.deleted_n }}</td>
+    <td data-label="Judge">{% if r.judge_status %}{{ r.judge_status }}{% endif %}{% if r.tokens_in is not none or r.tokens_out is not none %}{{ ' · ' if r.judge_status }}<span class="num">{{ cost(r.tokens_in, r.tokens_out) }}</span>{% endif %}</td>
+  </tr>
   {% endfor %}
-</ul>
-{% if pages > 1 %}
-<p class="meta">Page {{ page_no }} of {{ pages }} ({{ count }} runs).</p>
-<div class="btns">
-  {% if page_no > 1 %}<a class="button" href="/runs?{{ {'library': library, 'page': page_no - 1} | urlencode }}">Newer</a>{% endif %}
-  {% if page_no < pages %}<a class="button" href="/runs?{{ {'library': library, 'page': page_no + 1} | urlencode }}">Older</a>{% endif %}
-</div>
-{% endif %}
+  </tbody>
+</table></div></div>
+{{ pager('/runs', library, page_no, pages, count, runs_page, 'runs') }}
 {% else %}
-<div class="empty"><p>No run has published a document yet.</p></div>
+<div class="panel"><div class="state"><p>No run has published a document yet.</p></div></div>
 {% endif %}
 {% endblock %}

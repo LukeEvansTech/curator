@@ -42,10 +42,13 @@ def test_the_week_carries_the_page_headline(env):
     page = client.get("/").text
     for lib in body["libraries"]:
         section = page.split(f'<section id="{lib["library"]}">')[1].split("</section>")[0]
-        assert f'<b class="count">{lib["going_count"]}</b>' in section
+        assert f'<span class="value num">{lib["going_count"]}</span>' in section
         assert f'on {lib["next_run_day"]}' in section
         assert f'{lib["going_size"]} · at most {lib["cap"]} a run' in section
-        assert f'<b>{lib["counts"]["later"]}</b>later' in section
+        assert (
+            f'<span class="label">Later</span><span class="value num">{lib["counts"]["later"]}</span>'
+            in section
+        )
         for note in lib["notices"]:
             assert f"<b>{note['lead']}</b>" in section
     film = week(client)

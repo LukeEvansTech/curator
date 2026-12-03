@@ -71,10 +71,11 @@ def test_add_a_title_searches_the_library_and_offers_only_what_changes_something
 
     def found(q: str) -> str:
         page = client.get(f"/allow?show=all&q={q}").text
-        return page.split('class="pictured"')[1].split('<form class="stack"')[0]  # its one row
+        results = page.split('<div class="panel">')[1]  # the one row, before the refresh form
+        return results.split('<form method="post" action="/allow/refresh">')[0]
 
     blank = client.get("/allow?show=all").text
-    assert "Search for a title, then add it." in blank and 'class="pictured"' not in blank
+    assert "Search for a title, then add it." in blank and '<div class="item">' not in blank
     assert "Not on the allow list" in found("gator")
     assert ">Add to allow list</button>" in found("gator")
     assert "keep tag" in found("kettle") and "<form" not in found("kettle")  # safe for good
