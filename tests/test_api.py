@@ -143,6 +143,33 @@ def test_answers_lists_what_was_kept_against_a_proposal_and_what_was_let_go(env)
     assert client.get("/api/v1/answers/books").status_code == 400
 
 
+def test_answers_follow_the_list_when_it_changes_its_mind(env):
+    _, db, client, *_ = env
+    load(client)
+    going = [i["id"] for i in week(client)["going"]]
+    gone_id, kept_id = going[:2]
+    act(client, gone_id, "pass")
+    act(client, kept_id, "keep")
+    # The judge now keeps the title that was let go, and had kept the other before the press.
+    for item_id, seen in (
+        (gone_id, "2999-01-01T00:00:00+00:00"),
+        (kept_id, "2000-01-02T00:00:00+00:00"),
+    ):
+        db.run(
+            "INSERT INTO verdicts (library, item_id, section, verdict, by, reason, proposed_at,"
+            " due_at, simulated, first_run, last_run, first_seen, last_seen)"
+            " VALUES ('film', ?, 'kept', 'keep', 'judge', 'r', ?, ?, 0, 'x', 'x', ?, ?)",
+            item_id,
+            seen,
+            seen,
+            seen,
+            seen,
+        )
+    db.run("UPDATE verdicts SET first_seen = '2000-01-01T00:00:00+00:00' WHERE verdict = 'delete'")
+    body = client.get("/api/v1/answers/film").json()
+    assert body["kept"] == [] and body["let_go"] == []
+
+
 def test_deleted_matches_the_page_and_says_when_it_is_cut(env):
     _, db, client, *_ = env
     load(client)
