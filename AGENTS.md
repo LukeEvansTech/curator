@@ -22,6 +22,9 @@ it; this file holds what the code does not say.
   takes the view its page takes (`week_view`, `review.queue`, `lists.deleted`) and the pages'
   formatters, and a press goes through `review.press`. Change what a page shows in that shared
   code, never in `api.py` alone. A field once released is kept; add, do not rename.
+  `/api/v1/answers/{library}` is the one endpoint the phone does not use: the judge job reads it
+  before each run (`lists.answers`), and the cluster's network policy opens that path to it by
+  name, so its path must not change.
 - Posters: `/poster/{library}/{id}` fetches a title's poster from its service once and keeps it
   under `posters/` in the data directory, so a title that has left the library still shows one.
   The IMDb ID comes from the library read into `links`, which is never cleared for the same

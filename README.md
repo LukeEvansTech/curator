@@ -50,6 +50,7 @@ login, as on the pages. `GLOSSARY.md` defines the words used.
 | `GET /api/v1/review?scope=due`        | `/review`  | One list in the order it is asked, its tally, and what each other list has left |
 | `POST /api/v1/act`                    | `/review`  | One press; answers with the title's library as it now stands                    |
 | `GET /api/v1/deleted?library=&page=1` | `/deleted` | A page of 100, largest first, the totals, and `truncated` when more remain      |
+| `GET /api/v1/answers/film`            | none       | Titles kept against a deletion proposal and titles let go, for the judge        |
 
 A press is JSON: `{"library": "film", "id": 101, "action": "keep", "token": "<that library's token>"}`.
 `action` is one a title's `buttons` offers: `keep`, `delete`, `undo`, `pass`, `later` or `unmark`.
