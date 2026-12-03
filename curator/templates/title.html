@@ -4,8 +4,9 @@
 {% block main %}
 <h1>{{ heading }}{% if year %} <span class="muted">({{ year }})</span>{% endif %}</h1>
 <p class="muted">{{ names[library] }} · {{ service[library] }} id <span class="num">{{ item_id }}</span>{% if on_list %} · on this week's list ({{ 'kept for a year' if on_list == 'kept' else on_list | replace('_', ' ') }}){% endif %}</p>
-<section class="panel"><div class="pad">
+<section class="panel pad"><div class="side">
   {{ poster_big(library, item_id, out) }}
+  <div class="stack">
   {{ facts_row(t or cat, out, heading) }}
   {% if link %}<div class="row"><a class="btn" href="{{ link }}" target="_blank" rel="noopener noreferrer">Open in {{ service[library] }}</a></div>{% endif %}
   {% if t and t.overview %}<p class="muted">{{ t.overview }}</p>{% endif %}
@@ -17,6 +18,7 @@
     {% if cat.genres %}<dt>Genres</dt><dd>{{ cat.genres | join(', ') }}</dd>{% endif %}
     {% else %}<dt>Library</dt><dd>Not in {{ service[library] }} as last read</dd>{% endif %}
   </dl>
+  </div>
 </div></section>
 
 <section class="panel">

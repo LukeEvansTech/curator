@@ -10,6 +10,7 @@
 </nav>
 {% for v in views %}
 <section id="{{ v.library }}">
+  <div class="stack">
   <h2>{{ names[v.library] }}</h2>
   {% if not v.doc %}
   <div class="panel"><div class="state"><p>No review document yet.</p><p class="muted">The next weekly run publishes one.</p></div></div>
@@ -48,26 +49,29 @@
   </section>
   {% endif %}
 
-  {% if doc.later %}
-  <details class="fold"><summary><b>Later</b>&nbsp;<span class="num">{{ doc.later | length }}</span></summary>
-    <div class="body stack"><p class="muted">Not yet due, or held back by the cap. A later run takes them, largest first. <a href="/review?scope=later">Go through them one at a time</a>.</p>
-    <div class="panel">{% for item in doc.later %}{% set section = 'later' %}{% include "_card.html" %}{% endfor %}</div></div>
-  </details>
+  {% if doc.later or doc.kept or doc.deleted %}
+  <section class="panel">
+    {% if doc.later %}
+    <details class="fold"><summary><b>Later</b>&nbsp;<span class="num">{{ doc.later | length }}</span></summary>
+      <div class="body stack"><p class="muted">Not yet due, or held back by the cap. A later run takes them, largest first. <a href="/review?scope=later">Go through them one at a time</a>.</p>
+      <div class="panel">{% for item in doc.later %}{% set section = 'later' %}{% include "_card.html" %}{% endfor %}</div></div>
+    </details>
+    {% endif %}
+    {% if doc.kept %}
+    <details class="fold"><summary><b>Being kept for a year</b>&nbsp;<span class="num">{{ doc.kept | length }}</span></summary>
+      <div class="body stack"><p class="muted">The judge chose to keep these for a year, then judges them again. Keep forever adds cleanup-keep so no run deletes them; Delete instead marks them for the next run. <a href="/review?scope=kept">Go through them one at a time</a>.</p>
+      <div class="panel">{% for item in doc.kept %}{% set section = 'kept' %}{% include "_card.html" %}{% endfor %}</div></div>
+    </details>
+    {% endif %}
+    {% if doc.deleted %}
+    <details class="fold"><summary><b>{{ 'Would have gone' if rehearsal else 'Deleted' }} last run</b>&nbsp;<span class="num">{{ doc.deleted | length }}</span></summary>
+      <div class="body"><div class="panel">{% for item in doc.deleted %}{% set section = 'deleted' %}{% include "_card.html" %}{% endfor %}</div></div>
+    </details>
+    {% endif %}
+  </section>
   {% endif %}
-
-  {% if doc.kept %}
-  <details class="fold"><summary><b>Being kept for a year</b>&nbsp;<span class="num">{{ doc.kept | length }}</span></summary>
-    <div class="body stack"><p class="muted">The judge chose to keep these for a year, then judges them again. Keep forever adds cleanup-keep so no run deletes them; Delete instead marks them for the next run. <a href="/review?scope=kept">Go through them one at a time</a>.</p>
-    <div class="panel">{% for item in doc.kept %}{% set section = 'kept' %}{% include "_card.html" %}{% endfor %}</div></div>
-  </details>
   {% endif %}
-
-  {% if doc.deleted %}
-  <details class="fold"><summary><b>{{ 'Would have gone' if rehearsal else 'Deleted' }} last run</b>&nbsp;<span class="num">{{ doc.deleted | length }}</span></summary>
-    <div class="body"><div class="panel">{% for item in doc.deleted %}{% set section = 'deleted' %}{% include "_card.html" %}{% endfor %}</div></div>
-  </details>
-  {% endif %}
-  {% endif %}
+  </div>
 </section>
 {% endfor %}
 {% endblock %}

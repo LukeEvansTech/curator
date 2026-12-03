@@ -16,7 +16,7 @@
 
 {# The poster in the shared 5:7 frame, linking to IMDb. #}
 {% macro poster_big(library, item_id, href) %}
-<ul class="grid"><li class="cell"><a class="cell-link" href="{{ href }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><span class="ph tall"><img src="/poster/{{ library }}/{{ item_id }}" alt="" loading="lazy" decoding="async"></span></a></li></ul>
+<a class="ph tall" href="{{ href }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img src="/poster/{{ library }}/{{ item_id }}" alt="" loading="lazy" decoding="async"></a>
 {% endmacro %}
 
 {# The library filter, a plain GET form: path is where it submits, button its label. #}

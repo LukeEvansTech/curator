@@ -24,8 +24,9 @@
 {% if v.doc.mode != 'act' %}{{ line('warn', 'Dry run.', 'Nothing is deleted yet; the buttons still set real tags.') }}{% endif %}
 {% if last %}{{ said(last) }}{% endif %}
 <h1><a href="/title/{{ now.library }}/{{ item.id }}">{{ item.title }}</a>{% if item.year %} <span class="muted">({{ item.year }})</span>{% endif %}</h1>
-<section class="panel"><div class="pad">
+<section class="panel pad"><div class="side">
   {{ poster_big(now.library, item.id, now.out) }}
+  <div class="stack">
   {{ facts_row(item, now.out, item.title) }}
   <dl class="facts">
     <dt>Library</dt><dd>{{ names[now.library] }}</dd>
@@ -44,6 +45,7 @@
     {% endfor %}{% endfor %}
     </div>
   </form>
+  </div>
 </div></section>
 
 {% else %}
