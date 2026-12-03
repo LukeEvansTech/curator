@@ -26,7 +26,7 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fieldkit import metrics
+from fieldkit import design, metrics
 from fieldkit import runs as fk_runs
 from fieldkit.metrics import Family
 from starlette.concurrency import run_in_threadpool
@@ -154,6 +154,7 @@ def create_app(
     clients = clients or default_clients(s)
     app = FastAPI(title="curator", docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    design.mount(app)
     tz = ZoneInfo(s.timezone)
     live_cache: dict[str, tuple[float, dict[str, frozenset[int]]]] = {}
 
@@ -557,7 +558,6 @@ def create_app(
             request,
             "review.html",
             nav="week",
-            focus=bool(now),
             scope=scope,
             scope_name=review.SCOPE_NAMES[scope],
             any_doc=any(v["doc"] for v in views.values()),
@@ -679,6 +679,7 @@ def create_app(
             count=count,
             page_no=page_no,
             pages=pages,
+            runs_page=RUNS_PAGE,
         )
 
     def run_row(library: str, run_key: str):
@@ -900,6 +901,7 @@ def create_app(
             "deleted.html",
             nav="deleted",
             **lists.deleted(db, lib, page_no, DELETED_PAGE, s.recycle_days),
+            deleted_page=DELETED_PAGE,
             links={lib_: imdb_ids(lib_) for lib_ in LIBRARIES},
         )
 

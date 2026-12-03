@@ -20,7 +20,7 @@ def url(scope: str = "") -> str:
 
 def fields(page: str) -> dict[str, str]:
     """What the answers under the title on screen send back with a press."""
-    form = page.split('<form class="answers"')[1].split("</form>")[0]
+    form = page.split('aria-label="Answers"')[1].split("</form>")[0]
     names = ("library", "id", "token", "scope")
     return {name: form.split(f'name="{name}" value="')[1].split('"')[0] for name in names}
 
@@ -28,7 +28,7 @@ def fields(page: str) -> dict[str, str]:
 def asked(client, scope: str = "") -> tuple[str, int] | None:
     """The title the page is asking about, or None when it asks about nothing."""
     page = client.get(url(scope)).text
-    if '<form class="answers"' not in page:
+    if 'aria-label="Answers"' not in page:
         return None
     sent = fields(page)
     return sent["library"], int(sent["id"])
@@ -40,27 +40,24 @@ def press(client, action: str, scope: str = "", **over):
 
 
 def labels(page: str) -> list[str]:
-    form = page.split('<form class="answers"')[1].split("</form>")[0]
+    form = page.split('aria-label="Answers"')[1].split("</form>")[0]
     return [part.split("</button>")[0].split(">")[-1] for part in form.split("<button")[1:]]
 
 
 def test_it_asks_about_the_first_title_due_with_its_poster_and_buttons(env):
     _, client, *_ = setup(env)
     week = client.get("/").text
-    strip = week.split('<nav class="jump"')[1].split("</nav>")[0]
-    assert 'href="/review"' in strip and 'Review<b class="jump-n">6</b>' in strip
+    strip = week.split('<nav class="filter-links"')[1].split("</nav>")[0]
+    assert 'href="/review"' in strip and 'Review <b class="num">6</b>' in strip
     r = client.get("/review")
     page = r.text
     assert r.headers["content-security-policy"].startswith("default-src 'none'")
     assert "<script" not in page
     assert asked(client) == ("film", 101)
     assert "Mega Gator vs. Lava Bear" in page and "Straight-to-video" in page
-    assert 'src="/poster/film/101?w=500"' in page
-    assert "<b>0</b> of 6 done" in page and 'max="6" value="0"' in page
+    assert 'src="/poster/film/101"' in page
+    assert "0 of 6 done" in page
     assert labels(page) == ["Keep", "Let it go", "Decide later"]
-    # the next title's poster is fetched while this one is on screen
-    assert 'class="ahead" src="/poster/film/102?w=500"' in page
-    assert '<body class="focus">' in page  # the answers take the tabs' place on a phone
 
 
 def test_keep_tags_the_title_and_draws_the_next(env):
@@ -71,11 +68,14 @@ def test_keep_tags_the_title_and_draws_the_next(env):
     tap = db.one("SELECT item_id, tag, page FROM taps")
     assert tuple(tap) == (101, "cleanup-keep", "week")  # the same press This week makes
     page = client.get(r.headers["location"]).text
-    assert fields(page)["id"] == "102" and "<b>1</b> of 6 done" in page
-    said = page.split('<form class="last"')[1].split("</form>")[0]
-    assert '<b class="kept">Kept</b> Mega Gator vs. Lava Bear' in said and 'value="undo"' in said
+    assert fields(page)["id"] == "102" and "1 of 6 done" in page
+    said = page.split('aria-label="Last answer"')[1].split("</form>")[0]
+    assert (
+        '<span class="badge ok">Kept</span> <span>Mega Gator vs. Lava Bear' in said
+        and 'value="undo"' in said
+    )
     # and This week shows the same answer
-    card = client.get("/").text.split('id="film-101"')[1].split("</li>")[0]
+    card = client.get("/").text.split('id="film-101"')[1].split("\n</div>")[0]
     assert "Kept. It will not be deleted." in card
 
 
@@ -87,7 +87,10 @@ def test_let_it_go_changes_no_tag_and_is_not_asked_twice(env):
     mark = db.one("SELECT item_id, mark, section FROM reviews")
     assert tuple(mark) == (101, "pass", "going")
     page = client.get(r.headers["location"]).text
-    assert "<b>Left to go</b> Mega Gator vs. Lava Bear" in page and 'value="unmark"' in page
+    assert (
+        '<span class="badge">Left to go</span> <span>Mega Gator vs. Lava Bear' in page
+        and 'value="unmark"' in page
+    )
     assert asked(client) == ("film", 102)
     # next week's list still means to delete it, so the answer stands
     assert publish(client, "film", {**sample("film-v1"), **NEXT_WEEK}).status_code == 200
@@ -174,16 +177,16 @@ def test_decide_later_goes_to_the_end_and_comes_back(env):
     db, client, film, _ = setup(env)
     assert press(client, "later").headers["location"] == "/review?last=film-101"
     page = client.get("/review?last=film-101").text
-    assert "<b>Put off</b> Mega Gator vs. Lava Bear" in page
-    assert "<b>0</b> of 6 done · 1 put off" in page and fields(page)["id"] == "102"
+    assert '<span class="badge">Put off</span> <span>Mega Gator vs. Lava Bear' in page
+    assert "0 of 6 done · 1 put off" in page and fields(page)["id"] == "102"
     for _ in range(5):
         assert press(client, "pass").status_code == 303
     assert film.writes() == []
     done = client.get("/review").text
-    assert asked(client) is None and '<body class="focus">' not in done
+    assert asked(client) is None
     assert "5 of 6 answered" in done and "Go through the 1 put off" in done
     assert "does not hold it back" in done
-    assert 'Review<b class="jump-n">1</b>' in client.get("/").text  # still one to answer
+    assert 'Review <b class="num">1</b>' in client.get("/").text  # still one to answer
     r = client.post("/review/again", data={"scope": "due"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/review"
     assert asked(client) == ("film", 101)
@@ -221,14 +224,17 @@ def test_a_keep_the_service_never_shows_is_not_an_answer(env):
     r = client.post("/review/act", data=sent)
     assert r.status_code == 409 and "Still waiting for the service" in r.text
     page = client.get("/review?last=film-101").text
-    assert fields(page)["id"] == "102" and "<b>0</b> of 6 done · 1 not shown yet" in page
-    assert "<b>Sent, not shown yet</b> Mega Gator vs. Lava Bear" in page
+    assert fields(page)["id"] == "102" and "0 of 6 done · 1 not shown yet" in page
+    assert '<span class="badge">Sent, not shown yet</span> <span>Mega Gator vs. Lava Bear' in page
     for _ in range(5):
         assert press(client, "pass").status_code == 303
     done = client.get("/review").text
     assert "All 6 answered" not in done and "5 of 6 answered" in done
-    assert "<b>1 not shown yet.</b>" in done and "<b>0</b>kept" in done
-    assert 'Review<b class="jump-n">1</b>' in client.get("/").text
+    assert (
+        "<b>1 not shown yet.</b>" in done
+        and '<span class="label">Kept</span><span class="value num">0</span>' in done
+    )
+    assert 'Review <b class="num">1</b>' in client.get("/").text
     # once the wait is over the press is given up, and the title is asked about again
     db.run("UPDATE taps SET at = '2026-01-01T00:00:00Z'")
     assert asked(client) == ("film", 101)
@@ -262,10 +268,10 @@ def test_a_title_tagged_elsewhere_is_not_asked_about(env):
     film.tags["cleanup-keep"][1].add(101)  # kept in Radarr itself
     film.tags["cleanup-eligible"][1].add(102)  # and one marked for deletion there
     page = client.get("/review").text
-    assert fields(page)["id"] == "103" and "<b>2</b> of 6 done" in page
+    assert fields(page)["id"] == "103" and "2 of 6 done" in page
     # said back if asked, but a tag this app did not add is not its to take off
-    said = client.get("/review?last=film-101").text.split('<form class="last"')[1]
-    assert "Kept</b>" in said.split("</form>")[0] and "<button" not in said.split("</form>")[0]
+    said = client.get("/review?last=film-101").text.split('aria-label="Last answer"')[1]
+    assert "Kept</span>" in said.split("</form>")[0] and "<button" not in said.split("</form>")[0]
 
 
 def test_refusals(env):
@@ -306,12 +312,12 @@ def test_the_kept_list_offers_every_answer_in_the_same_places(env):
     assert publish(client, "film", doc).status_code == 200
     page = client.get(url("kept")).text
     assert labels(page) == ["Keep forever", "Delete instead", "Fine for a year", "Decide later"]
-    assert '<span>Films</span> <span class="kept">Kept for a year</span>' in page
+    assert "<dd>Films</dd>" in page and "Kept for a year</span>" in page
     r = press(client, "delete", "kept")
     assert r.headers["location"] == "/review?scope=kept&last=film-105"
     assert 105 in film.carrying("cleanup-eligible")
-    said = client.get(r.headers["location"]).text.split('<form class="last"')[1]
-    assert '<b class="gone">Marked for deletion</b>' in said.split("</form>")[0]
+    said = client.get(r.headers["location"]).text.split('aria-label="Last answer"')[1]
+    assert '<span class="badge bad">Marked for deletion</span>' in said.split("</form>")[0]
     assert 'name="scope" value="kept"' in said.split("</form>")[0]
 
 
@@ -320,34 +326,34 @@ def test_needs_you_and_later_titles_get_their_own_words(env):
     for _ in range(3):
         assert press(client, "pass").status_code == 303
     page = client.get("/review").text
-    assert (
-        fields(page)["id"] == "106"
-        and '<span>Films</span> <span class="needs-you">Needs you</span>' in page
-    )
+    assert fields(page)["id"] == "106" and "<dd>Films</dd>" in page and "Needs you</span>" in page
     assert labels(page) == ["Keep", "Delete instead", "Leave it", "Decide later"]
     assert press(client, "pass").status_code == 303
     assert labels(client.get("/review").text) == ["Keep", "Leave it", "Decide later"]
     later = client.get(url("later")).text
-    assert (
-        fields(later)["id"] == "104"
-        and '<span>Films</span> <span class="later">Later</span>' in later
-    )
+    assert fields(later)["id"] == "104" and "<dd>Films</dd>" in later and "Later</span>" in later
     assert labels(later) == ["Keep", "Let it go", "Decide later"]
 
 
 def test_the_end_says_what_was_answered_and_what_is_left(env):
     _, _, client, *_ = env
     empty = client.get("/review").text
-    assert "Nothing to go through yet" in empty and '<form class="answers"' not in empty
+    assert "Nothing to go through yet" in empty and 'aria-label="Answers"' not in empty
     setup(env)
     assert press(client, "keep").status_code == 303
     for _ in range(5):
         assert press(client, "pass").status_code == 303
     done = client.get("/review").text
-    assert "All 6 answered" in done and "<b>1</b>kept" in done and "<b>5</b>left as listed" in done
-    assert 'href="/review?scope=later">Later</a><span class="num">1 left</span>' in done
-    assert 'href="/review?scope=kept">Being kept for a year</a><span class="num">2 left' in done
-    assert 'Review<b class="jump-n">0</b>' in client.get("/").text
+    assert (
+        "All 6 answered" in done
+        and '<span class="label">Kept</span><span class="value num">1</span>' in done
+    )
+    assert 'href="/review?scope=later">Later</a></b><small><span class="num">1</span> left' in done
+    assert (
+        'href="/review?scope=kept">Being kept for a year</a></b><small><span class="num">2</span> left'
+        in done
+    )
+    assert 'Review <b class="num">0</b>' in client.get("/").text
 
 
 def test_hostile_text_is_escaped(env):
@@ -364,8 +370,8 @@ def test_hostile_text_is_escaped(env):
 
 def headline(client) -> tuple[int, str]:
     """The first library's big count on This week, and the line under it."""
-    lead = client.get("/").text.split('<b class="count">')[1]
-    return int(lead.split("</b>")[0]), lead.split('<p class="meta">')[1].split("</p>")[0]
+    lead = client.get("/").text.split('<span class="value num">')[1]
+    return int(lead.split("</span>")[0]), lead.split('<span class="label">')[1].split("</span>")[0]
 
 
 def test_a_kept_title_leaves_the_headline_count(env):
@@ -436,7 +442,7 @@ def test_with_answers_enough_the_likeliest_keep_is_asked_first(env):
     assert all(e["kept_alike"] is None for e in entries if e["section"] == "needs_you")
     page = client.get(url()).text
     assert f'/title/film/{last}"' in page
-    assert '<p class="guess">You kept 10 of the 30 answered titles most like this</p>' in page
+    assert '<p class="muted">You kept 10 of the 30 answered titles most like this</p>' in page
 
 
 def test_a_fault_in_the_estimate_leaves_the_list_in_its_own_order(env):

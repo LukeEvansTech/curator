@@ -21,7 +21,7 @@ def test_keep_adds_cleanup_keep_and_undo_removes_it(env):
         "week",
         1,
     )
-    page = client.get("/").text.split('id="film-101"')[1].split("</li>")[0]
+    page = client.get("/").text.split('id="film-101"')[1].split("\n</div>")[0]
     assert "Kept. It will not be deleted." in page and 'value="undo"' in page
     assert press(client, 101, "undo").status_code == 303
     assert 101 not in film.carrying("cleanup-keep")
@@ -38,7 +38,7 @@ def test_delete_instead_adds_cleanup_eligible_and_can_be_undone(env):
     _, client, film = setup(env)
     assert press(client, 105, "delete").status_code == 303
     assert 105 in film.carrying("cleanup-eligible")
-    page = client.get("/").text.split('id="film-105"')[1].split("</li>")[0]
+    page = client.get("/").text.split('id="film-105"')[1].split("\n</div>")[0]
     assert "Marked for deletion at the next run." in page
     assert press(client, 105, "undo").status_code == 303
     assert 105 not in film.carrying("cleanup-eligible")
@@ -133,7 +133,7 @@ def test_tag_already_set_elsewhere_is_left_alone_and_never_undone(env):
     film.tags["cleanup-keep"][1].add(101)
     assert press(client, 101, "keep").status_code == 303
     assert db.one("SELECT count(*) AS n FROM taps")["n"] == 0
-    page = client.get("/").text.split('id="film-101"')[1].split("</li>")[0]
+    page = client.get("/").text.split('id="film-101"')[1].split("\n</div>")[0]
     assert "set outside this app" in page and "<form" not in page
     assert press(client, 101, "undo").status_code == 409
     assert 101 in film.carrying("cleanup-keep")
@@ -162,7 +162,7 @@ def test_an_unconfirmed_add_is_pending_and_undoable_only_if_it_lands_soon(env):
     tap = db.one("SELECT * FROM taps")
     assert (tap["tag"], tap["confirmed"], tap["undone_at"]) == ("cleanup-keep", 0, None)
     # while pending, no Undo and no second press
-    card = client.get("/").text.split('id="film-101"')[1].split("</li>")[0]
+    card = client.get("/").text.split('id="film-101"')[1].split("\n</div>")[0]
     assert "waiting for it to show" in card and "<form" not in card
     assert press(client, 101, "undo").status_code == 409
     # it lands within the grace window: it was this app's change, so Undo may remove it
@@ -255,7 +255,7 @@ def test_live_keep_outranks_this_apps_delete_instead(env):
     _, client, film = setup(env)
     assert press(client, 105, "delete").status_code == 303
     film.tags["cleanup-keep"][1].add(105)
-    card = client.get("/").text.split('id="film-105"')[1].split("</li>")[0]
+    card = client.get("/").text.split('id="film-105"')[1].split("\n</div>")[0]
     assert "which outranks this app" in card and "Marked for deletion" not in card
     assert 'value="undo"' in card
 
@@ -383,7 +383,7 @@ def test_kept_item_offering_both_actions_shows_keep_forever_beside_delete_instea
     db, client, tv = kept_offering_keep(env)
     page = client.get("/").text
     assert "Being kept for a year" in page
-    card = page.split('id="tv-202"')[1].split("</li>")[0]
+    card = page.split('id="tv-202"')[1].split("\n</div>")[0]
     assert card.count("<form") == 2
     assert ">Keep forever</button>" in card and ">Delete instead</button>" in card
     assert ">Keep</button>" not in card
@@ -397,7 +397,7 @@ def test_kept_item_offering_both_actions_shows_keep_forever_beside_delete_instea
         "week",
         1,
     )
-    card = client.get("/").text.split('id="tv-202"')[1].split("</li>")[0]
+    card = client.get("/").text.split('id="tv-202"')[1].split("\n</div>")[0]
     assert "Kept. It will not be deleted." in card and 'value="undo"' in card
     assert press(client, 202, "undo", library="tv").status_code == 303
     assert 202 not in tv.carrying("cleanup-keep")
@@ -405,7 +405,7 @@ def test_kept_item_offering_both_actions_shows_keep_forever_beside_delete_instea
 
 def test_kept_item_offering_only_delete_shows_one_button(env):
     _, client, film = setup(env)
-    card = client.get("/").text.split('id="film-105"')[1].split("</li>")[0]
+    card = client.get("/").text.split('id="film-105"')[1].split("\n</div>")[0]
     assert card.count("<form") == 1 and ">Delete instead</button>" in card
     assert "Keep forever" not in card
     r = press(client, 105, "keep")
@@ -414,6 +414,6 @@ def test_kept_item_offering_only_delete_shows_one_button(env):
 
 def test_keep_outside_the_kept_section_is_still_labelled_keep(env):
     db, client, _ = kept_offering_keep(env)
-    card = client.get("/").text.split('id="tv-201"')[1].split("</li>")[0]
+    card = client.get("/").text.split('id="tv-201"')[1].split("\n</div>")[0]
     assert ">Keep</button>" in card and "Keep forever" not in card
     assert db.one("SELECT count(*) AS n FROM taps")["n"] == 0

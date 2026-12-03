@@ -1,87 +1,88 @@
 {% extends "base.html" %}
-{% block title %}Allow list · curator{% endblock %}
-{% from "_bits.html" import poster, facts_row %}
+{% block title %}Allow list · Curator{% endblock %}
+{% from "_bits.html" import poster, facts_row, line %}
 {# One title. Remove wherever cleanup-keep is on it; Add only in the Add view, and only where it
    would change something: the keep tag already protects for good and is not this app's to set. #}
 {% macro entry(r, back, offer) %}
 {% set out = imdb_link(r.imdb_id, r.title, r.year) %}
-<li class="pictured">
+<div class="item">
   {{ poster(r.library, r.id, out) }}
   <div>
-  <div class="top-line"><a href="/title/{{ r.library }}/{{ r.id }}">{{ r.title }}{% if r.year %} ({{ r.year }}){% endif %}</a><span class="meta">{{ names[r.library] }}</span></div>
-  {{ facts_row(r, out, r.title) }}
-  {% if r.why %}<ul class="chips">{% for w in r.why %}<li>{{ whys[w] }}</li>{% endfor %}</ul>{% elif offer %}<p class="sub">Not on the allow list</p>{% endif %}
-  </div>
-  {% if r.mine or (offer and 'keep' not in r.tags) %}
-  <form method="post" action="/allow/act">
-    <input type="hidden" name="library" value="{{ r.library }}">
-    <input type="hidden" name="id" value="{{ r.id }}">
-    <input type="hidden" name="back" value="{{ back }}">
-    {% if r.mine %}
-    <input type="hidden" name="action" value="remove"><button type="submit" class="undo">{{ 'Remove cleanup-keep' if r.why | reject('equalto', 'cleanup-keep') | list else 'Remove from allow list' }}</button>
-    {% else %}
-    <input type="hidden" name="action" value="add"><button type="submit" class="keep">{{ 'Keep forever' if r.why else 'Add to allow list' }}</button>
+    <b><a href="/title/{{ r.library }}/{{ r.id }}">{{ r.title }}{% if r.year %} ({{ r.year }}){% endif %}</a> <small>{{ names[r.library] }}</small></b>
+    {{ facts_row(r, out, r.title) }}
+    {% if r.why %}<div class="row">{% for w in r.why %}<span class="badge">{{ whys[w] }}</span>{% endfor %}</div>{% elif offer %}<small>Not on the allow list</small>{% endif %}
+    {% if r.mine or (offer and 'keep' not in r.tags) %}
+    <form method="post" action="/allow/act">
+      <input type="hidden" name="library" value="{{ r.library }}">
+      <input type="hidden" name="id" value="{{ r.id }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      {% if r.mine %}
+      <input type="hidden" name="action" value="remove"><button type="submit" class="btn">{{ 'Remove cleanup-keep' if r.why | reject('equalto', 'cleanup-keep') | list else 'Remove from allow list' }}</button>
+      {% else %}
+      <input type="hidden" name="action" value="add"><button type="submit" class="btn">{{ 'Keep forever' if r.why else 'Add to allow list' }}</button>
+      {% endif %}
+    </form>
     {% endif %}
-  </form>
-  {% endif %}
-</li>
+  </div>
+</div>
 {% endmacro %}
 {% block main %}
 <h1>Allow list</h1>
-<p class="meta">Every title the cleanup will not touch, as {{ service.film }} and {{ service.tv }} hold it.
-{% for k, r in refreshed.items() %}{{ names[k] }} read {{ r.at | ago if r.at else 'never' }}{% if r and not r.ok %} (<span class="bad-text">failed: {{ r.message }}</span>){% endif %}{{ '; ' if not loop.last else '.' }}{% endfor %}</p>
-{% if unread %}<div class="notices">{% for k in unread %}<div class="banner bad"><b>{{ service[k] }} could not be read just now.</b> {{ names[k] }} show their tags as of the last full read, which may be out of date.</div>{% endfor %}</div>{% endif %}
-<nav class="switch" aria-label="Allow list">
-  <a class="switch-link" href="/allow" {% if not adding %}aria-current="page"{% endif %}>On the list</a>
-  <a class="switch-link" href="/allow?show=all" {% if adding %}aria-current="page"{% endif %}>Add a title</a>
+<p class="muted">Every title the cleanup will not touch, as {{ service.film }} and {{ service.tv }} hold it.
+{% for k, r in refreshed.items() %}{{ names[k] }} read {{ r.at | ago if r.at else 'never' }}{% if r and not r.ok %} (<span class="badge bad">failed: {{ r.message }}</span>){% endif %}{{ '; ' if not loop.last else '.' }}{% endfor %}</p>
+{% for k in unread %}{{ line('bad', service[k] ~ ' could not be read just now.', names[k] ~ ' show their tags as of the last full read, which may be out of date.') }}{% endfor %}
+<nav class="filter-links" aria-label="Allow list">
+  <a href="/allow" {% if not adding %}aria-current="true"{% endif %}>On the list</a>
+  <a href="/allow?show=all" {% if adding %}aria-current="true"{% endif %}>Add a title</a>
 </nav>
 {% set back = '/allow?' ~ ({'q': q, 'library': library, 'why': why, 'show': 'all' if adding else ''} | urlencode) %}
 
 {% if adding %}
-<form class="filters" method="get" action="/allow">
+<form class="panel filters" method="get" action="/allow" aria-label="Find a title">
   <input type="hidden" name="show" value="all">
-  <label>Find a title<input type="search" name="q" value="{{ q }}" placeholder="Part of its title"{{ ' autofocus' if not q }}></label>
-  <label>Library
-    <select name="library"><option value="">Both</option>{% for k, n in names.items() %}<option value="{{ k }}" {{ 'selected' if library == k }}>{{ n }}</option>{% endfor %}</select>
-  </label>
-  <label>&nbsp;<button type="submit">Search</button></label>
+    <label class="field">Find a title<input class="input" type="search" name="q" value="{{ q }}" placeholder="Part of its title"></label>
+    <label class="field">Library
+      <select class="input" name="library"><option value="">Both</option>{% for k, n in names.items() %}<option value="{{ k }}"{{ ' selected' if library == k }}>{{ n }}</option>{% endfor %}</select></label>
+  <button class="btn primary" type="submit">Search</button>
 </form>
 {% if not q %}
-<div class="empty"><p>{% if counts.film or counts.tv %}Search for a title, then add it. An added title carries cleanup-keep, and no run deletes it.{% else %}The libraries have not been read yet. Read them now from Ops.{% endif %}</p></div>
+<div class="panel"><div class="state"><p>{% if counts.film or counts.tv %}Search for a title, then add it.{% else %}The libraries have not been read yet.{% endif %}</p><p class="muted">{% if counts.film or counts.tv %}An added title carries cleanup-keep, and no run deletes it.{% else %}Read them now from <a href="/ops">Ops</a>.{% endif %}</p></div></div>
 {% elif rows %}
-<p class="meta">{{ '{:,}'.format(total) }} title{{ '' if total == 1 else 's' }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
-<ul class="rows">{% for r in rows %}{{ entry(r, back, true) }}{% endfor %}</ul>
+<p class="muted">{{ '{:,}'.format(total) }} title{{ '' if total == 1 else 's' }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
+<div class="panel">{% for r in rows %}{{ entry(r, back, true) }}{% endfor %}</div>
 {% else %}
-<div class="empty"><p>Nothing in the library matches. Try less of the title.</p></div>
+<div class="panel"><div class="state"><p>Nothing in the library matches.</p><p class="muted">Try less of the title.</p></div></div>
 {% endif %}
 
 {% else %}
-<form class="filters" method="get" action="/allow">
-  <label>Search<input type="search" name="q" value="{{ q }}" placeholder="Title"></label>
-  <label>Library
-    <select name="library"><option value="">Both</option>{% for k, n in names.items() %}<option value="{{ k }}" {{ 'selected' if library == k }}>{{ n }}</option>{% endfor %}</select>
-  </label>
-  <label>Why
-    <select name="why"><option value="">Any reason</option>{% for k, n in whys.items() %}<option value="{{ k }}" {{ 'selected' if why == k }}>{{ n }}</option>{% endfor %}</select>
-  </label>
-  <label>&nbsp;<button type="submit">Filter</button></label>
+<form class="panel filters" method="get" action="/allow" aria-label="Filter the allow list">
+    <label class="field">Search<input class="input" type="search" name="q" value="{{ q }}" placeholder="Title"></label>
+    <label class="field">Library
+      <select class="input" name="library"><option value="">Both</option>{% for k, n in names.items() %}<option value="{{ k }}"{{ ' selected' if library == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="field">Why
+      <select class="input" name="why"><option value="">Any reason</option>{% for k, n in whys.items() %}<option value="{{ k }}"{{ ' selected' if why == k }}>{{ n }}</option>{% endfor %}</select></label>
+  <button class="btn primary" type="submit">Filter</button>{% if q or library or why %}<a class="btn" href="/allow">Clear</a>{% endif %}
 </form>
 {% if rows %}
-<p class="meta">{{ '{:,}'.format(total) }} title{{ '' if total == 1 else 's' }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
+<p class="muted">{{ '{:,}'.format(total) }} title{{ '' if total == 1 else 's' }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
 {% set mine = rows | selectattr('mine') | list %}{% set rest = rows | rejectattr('mine') | list %}
 {% if mine %}
-<h2 class="rule-head">Added by hand <span class="n">{{ '{:,}'.format(by_hand) }}</span></h2>
-<p class="hint">These carry cleanup-keep, set here, on This week, or in {{ service.film }} and {{ service.tv }}. Removing it hands the title back to the cleanup, unless something else below still protects it.</p>
-<ul class="rows">{% for r in mine %}{{ entry(r, back, false) }}{% endfor %}</ul>
+<section class="panel">
+  <header><h2>Added by hand</h2><span class="muted num">{{ '{:,}'.format(by_hand) }}</span></header>
+  <div class="pad"><p class="muted">These carry cleanup-keep, set here, on This week, or in {{ service.film }} and {{ service.tv }}. Removing it hands the title back to the cleanup, unless something else below still protects it.</p></div>
+  {% for r in mine %}{{ entry(r, back, false) }}{% endfor %}
+</section>
 {% endif %}
 {% if rest %}
-<h2 class="rule-head">Kept by the keep tag or the rating bar <span class="n">{{ '{:,}'.format(total - by_hand) }}</span></h2>
-<p class="hint">Nothing to press here: the cleanup already leaves these alone.</p>
-<ul class="rows">{% for r in rest %}{{ entry(r, back, false) }}{% endfor %}</ul>
+<section class="panel">
+  <header><h2>Kept by the keep tag or the rating bar</h2><span class="muted num">{{ '{:,}'.format(total - by_hand) }}</span></header>
+  <div class="pad"><p class="muted">Nothing to press here: the cleanup already leaves these alone.</p></div>
+  {% for r in rest %}{{ entry(r, back, false) }}{% endfor %}
+</section>
 {% endif %}
 {% else %}
-<div class="empty"><p>{% if counts.film or counts.tv %}Nothing on the allow list matches. Clear the search, or look in Add a title.{% else %}The libraries have not been read yet. Read them now from Ops.{% endif %}</p></div>
+<div class="panel"><div class="state"><p>{% if counts.film or counts.tv %}Nothing on the allow list matches.{% else %}The libraries have not been read yet.{% endif %}</p><p class="muted">{% if counts.film or counts.tv %}Clear the search, or look in Add a title.{% else %}Read them now from <a href="/ops">Ops</a>.{% endif %}</p></div></div>
 {% endif %}
 {% endif %}
-<form class="stack" method="post" action="/allow/refresh"><input type="hidden" name="back" value="/allow"><button type="submit">Read the libraries again</button></form>
+<form method="post" action="/allow/refresh"><input type="hidden" name="back" value="/allow"><button type="submit" class="btn">Read the libraries again</button></form>
 {% endblock %}

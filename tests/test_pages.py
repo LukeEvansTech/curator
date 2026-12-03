@@ -44,18 +44,18 @@ def test_this_week_shows_every_section(env):
     load(client)
     page = client.get("/").text
     assert "Going on Sunday 22 November" in page and "Would go on Sunday 22 November" in page
-    assert "Mega Gator vs. Lava Bear" in page and "Judge</span>Straight-to-video" in page
-    assert "You</span>Marked for deletion by a person." in page
+    assert "Mega Gator vs. Lava Bear" in page and "Judge</span> Straight-to-video" in page
+    assert "You</span> Marked for deletion by a person." in page
     assert "requested by housemate" in page
     assert "Needs you" in page and "Could not be assessed</span>" in page
     assert "Later" in page and "Being kept" in page and "Deleted last run" in page
     assert "Dry run." in page and "The last run was blocked" in page
     # buttons offered only as each entry allows
-    card = page.split('id="film-105"')[1].split("</li>")[0]
+    card = page.split('id="film-105"')[1].split("\n</div>")[0]
     assert 'value="delete"' in card and 'value="keep"' not in card
-    card = page.split('id="film-107"')[1].split("</li>")[0]
+    card = page.split('id="film-107"')[1].split("\n</div>")[0]
     assert 'value="keep"' in card and 'value="delete"' not in card
-    card = page.split('id="film-108"')[1].split("</li>")[0]
+    card = page.split('id="film-108"')[1].split("\n</div>")[0]
     assert "<form" not in card  # gone already: nothing to press
 
 
@@ -93,9 +93,9 @@ def test_deleted_page_says_what_a_restore_needs(env):
     load(client)
     page = client.get("/deleted").text
     assert "Shark Tornado 7: Final Spin" in page
-    row = page.split("Shark Tornado 7")[1].split("</li>")[0]
-    assert "In the recycle bin until" in row or "Past the recycle bin since" in row
-    assert "Dry run: nothing was deleted." in page  # the TV run's would-delete
+    row = page.split("Shark Tornado 7")[1].split("\n</div>")[0]
+    assert "In the recycle bin</span> until" in row or "Past the recycle bin</span> since" in row
+    assert "Dry run</span> Nothing was deleted." in page  # the TV run's would-delete
 
 
 def test_ops_shows_documents_rejects_and_tags(env):
@@ -103,7 +103,10 @@ def test_ops_shows_documents_rejects_and_tags(env):
     load(client)
     publish(client, "film", sample("film-v1"), key="wrong")
     page = client.get("/ops").text
-    assert "cleanup-keep 1 · cleanup-eligible 1" in page
+    assert (
+        'cleanup-keep <span class="num">1</span> · cleanup-eligible <span class="num">1</span>'
+        in page
+    )
     assert "signature missing or wrong" in page
     assert "6 titles read" in page
 
@@ -158,7 +161,7 @@ def test_deleted_pages_through_everything_and_totals_it_all(env):
             1000 - i,
         )
     first = client.get("/deleted").text
-    assert "250 deleted in all" in first and "Page 1 of 3" in first
+    assert "250 deleted in all" in first and "Showing 1 to 100 of 250 entries" in first
     assert "Filler Film 001" in first and "Filler Film 250" not in first
     last = client.get("/deleted?page=3").text
     assert "Filler Film 250" in last and "Filler Film 001" not in last
@@ -177,7 +180,7 @@ def test_runs_page_through_the_whole_history(env):
             == 200
         )
     first = client.get("/runs").text
-    assert "Page 1 of 2 (60 runs)" in first and "run-060" in first and "run-001" not in first
+    assert "Showing 1 to 50 of 60 runs" in first and "run-060" in first and "run-001" not in first
     second = client.get("/runs?page=2").text
     assert "run-001" in second and "run-060" not in second
 
@@ -186,7 +189,7 @@ def test_wording_says_the_judge_keeps_for_a_year(env):
     _, _, client, *_ = env
     load(client)
     page = client.get("/").text
-    assert "Being kept for a year" in page and "kept for a year</li>" in page
+    assert "Being kept for a year" in page and "Kept for a year</span>" in page
     assert "The judge chose to keep these for a year, then judges them again." in page
     assert "gets the keep tag" not in page
     assert "Keep and Keep forever add cleanup-keep" in page
@@ -200,23 +203,22 @@ def test_this_week_opens_with_a_way_to_each_library(env):
     _, _, client, *_ = env
     assert 'href="#film"' in client.get("/").text  # there before any document has arrived
     load(client)
-    strip = client.get("/").text.split('<nav class="jump"')[1].split("</nav>")[0]
+    strip = client.get("/").text.split('<nav class="filter-links"')[1].split("</nav>")[0]
     for library, name in (("film", "Films"), ("tv", "TV")):
         going = len(sample("film-v1" if library == "film" else "tv-v2")["going"])
-        assert f'href="#{library}"' in strip and f'{name}<b class="jump-n">{going}</b>' in strip
+        assert f'href="#{library}"' in strip and f'{name} <b class="num">{going}</b>' in strip
 
 
 def test_the_home_screen_icon_and_manifest_come_from_this_app(env):
     _, _, client, *_ = env
     r = client.get("/")
     assert 'rel="manifest" href="/static/manifest.webmanifest"' in r.text
-    assert 'rel="apple-touch-icon" href="/static/apple-touch-icon.png"' in r.text
+    assert 'rel="apple-touch-icon" href="/design/icons/curator.png"' in r.text
     assert "manifest-src 'self'" in r.headers["content-security-policy"]
     manifest = client.get("/static/manifest.webmanifest").json()
     assert (manifest["display"], manifest["start_url"]) == ("standalone", "/")
     for src in [i["src"] for i in manifest["icons"]] + [
-        "/static/apple-touch-icon.png",
-        "/static/icon.svg",
+        "/design/icons/curator-favicon.svg",
     ]:
         icon = client.get(src)
         assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/"), src

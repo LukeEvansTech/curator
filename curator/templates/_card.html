@@ -2,27 +2,27 @@
 {% from "_bits.html" import poster, facts_row %}
 {% set st = card_state(v, item, section) %}
 {% set out = imdb_link(v.imdb.get(item.id, ''), item.title, item.year) %}
-<li class="card" id="{{ v.library }}-{{ item.id }}">
+<div class="item" id="{{ v.library }}-{{ item.id }}">
   {{ poster(v.library, item.id, out) }}
-  <div class="card-body">
-    <h3><a class="t" href="/title/{{ v.library }}/{{ item.id }}">{{ item.title }}</a>{% if item.year %} <span class="year">({{ item.year }})</span>{% endif %}</h3>
+  <div>
+    <b><a href="/title/{{ v.library }}/{{ item.id }}">{{ item.title }}</a>{% if item.year %} <span class="muted">({{ item.year }})</span>{% endif %}</b>
     {{ facts_row(item, out, item.title) }}
-    {% if section == 'later' and item.due_at %}<p class="line">Due {{ item.due_at | day }}</p>{% endif %}
+    {% if section == 'later' and item.due_at %}<small>Due {{ item.due_at | day }}</small>{% endif %}
+    {% if item.reason %}<p>{% if byline.get(item.by) %}<span class="badge">{{ byline.get(item.by) }}</span> {% endif %}{{ item.reason }}</p>{% endif %}
+    {% if item.overview %}<details><summary>Synopsis</summary><p>{{ item.overview }}</p></details>{% endif %}
+    {% if st.note %}<p class="status"><span><i class="dot {{ 'ok' if st.tone == 'kept' else 'bad' if st.tone == 'gone' else 'warn' }}"></i>{{ st.note }}</span></p>{% endif %}
+    {% if st.buttons %}
+    <div class="row">
+      {% for action, label in st.buttons %}
+      <form method="post" action="/act">
+        <input type="hidden" name="library" value="{{ v.library }}">
+        <input type="hidden" name="id" value="{{ item.id }}">
+        <input type="hidden" name="token" value="{{ v.token }}">
+        <input type="hidden" name="action" value="{{ action }}">
+        <button type="submit" class="btn">{{ label }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
-  {% if item.reason %}<p class="reason">{% if byline.get(item.by) %}<span class="who">{{ byline.get(item.by) }}</span>{% endif %}{{ item.reason }}</p>{% endif %}
-  {% if item.overview %}<details class="syn"><summary>Synopsis</summary><p>{{ item.overview }}</p></details>{% endif %}
-  {% if st.note %}<p class="state {{ st.tone }}">{{ st.note }}</p>{% endif %}
-  {% if st.buttons %}
-  <div class="btns">
-    {% for action, label in st.buttons %}
-    <form method="post" action="/act">
-      <input type="hidden" name="library" value="{{ v.library }}">
-      <input type="hidden" name="id" value="{{ item.id }}">
-      <input type="hidden" name="token" value="{{ v.token }}">
-      <input type="hidden" name="action" value="{{ action }}">
-      <button type="submit" class="{{ action }}">{{ label }}</button>
-    </form>
-    {% endfor %}
-  </div>
-  {% endif %}
-</li>
+</div>
