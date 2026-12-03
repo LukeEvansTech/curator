@@ -11,18 +11,21 @@
 
 {# A state line: a dot and what it says. tone is ok, warn or bad. #}
 {% macro line(tone, lead, text='') %}
-<p class="status"><span><i class="dot {{ tone }}"></i>{% if lead %}<b>{{ lead }}</b>{% endif %}{% if text %}{{ ' ' if lead }}{{ text }}{% endif %}</span></p>
+<p class="notice {{ tone }}">{% if lead %}<b>{{ lead }}</b>{% endif %}{% if text %}{{ ' ' if lead }}{{ text }}{% endif %}</p>
+{% endmacro %}
+
+{# The poster in the shared 5:7 frame, linking to IMDb. #}
+{% macro poster_big(library, item_id, href) %}
+<ul class="grid"><li class="cell"><a class="cell-link" href="{{ href }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><span class="ph tall"><img src="/poster/{{ library }}/{{ item_id }}" alt="" loading="lazy" decoding="async"></span></a></li></ul>
 {% endmacro %}
 
 {# The library filter, a plain GET form: path is where it submits, button its label. #}
 {% macro library_filter(path, library, button) %}
-<form class="panel" method="get" action="{{ path }}" aria-label="Filter"><div class="pad">
-  <div class="row">
-    <label class="field">Library
-      <select class="input" name="library"><option value="">Both</option>{% for k, n in names.items() %}<option value="{{ k }}"{{ ' selected' if library == k }}>{{ n }}</option>{% endfor %}</select></label>
-  </div>
-  <div class="row"><button class="btn primary" type="submit">{{ button }}</button>{% if library %}<a class="btn" href="{{ path }}">Clear</a>{% endif %}</div>
-</div></form>
+<form class="panel filters" method="get" action="{{ path }}" aria-label="Filter">
+  <label class="field">Library
+    <select class="input" name="library"><option value="">Both</option>{% for k, n in names.items() %}<option value="{{ k }}"{{ ' selected' if library == k }}>{{ n }}</option>{% endfor %}</select></label>
+  <button class="btn primary" type="submit">{{ button }}</button>{% if library %}<a class="btn" href="{{ path }}">Clear</a>{% endif %}
+</form>
 {% endmacro %}
 
 {# Previous, the page numbers around this one, Next. A missing end is not a link. #}
