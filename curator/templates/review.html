@@ -28,6 +28,7 @@
   {{ poster_big(now.library, item.id, now.out) }}
   <div class="stack">
   {{ facts_row(item, now.out, item.title) }}
+  {% if now.guess %}<p class="muted">{{ now.guess }}</p>{% endif %}
   <dl class="facts">
     <dt>Library</dt><dd>{{ names[now.library] }}</dd>
     <dt>List</dt><dd><span class="badge{{ ' bad' if now.section == 'going' and v.doc.mode == 'act' else ' warn' if now.section in ('going', 'needs_you') else '' }}">{% if now.section == 'going' %}{{ 'Going' if v.doc.mode == 'act' else 'Would go' }} {{ v.doc.next_run_at | shortday }}{% elif now.section == 'kept' %}Kept for a year{% elif now.section == 'later' %}Later{% else %}Needs you{% endif %}</span></dd>

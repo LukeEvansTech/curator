@@ -1,5 +1,7 @@
 """One at a time: each press answers the title on screen and the next one is drawn."""
 
+import json
+
 from conftest import HOSTILE, publish, sample
 
 NEXT_WEEK = {"generated_at": "2026-11-22T08:00:00+00:00", "run_id": "run-20261122T080000-f1lm02"}
@@ -381,3 +383,79 @@ def test_a_kept_title_leaves_the_headline_count(env):
     assert after == before - 1 and "1 kept by you" in line
     assert press(client, "pass").status_code == 303  # letting one go changes nothing
     assert headline(client)[0] == after
+
+
+def answer_enough(db, film, kept_votes: int, gone_votes: int) -> None:
+    """Forty answered films on record: ten kept on `kept_votes`, thirty let go on `gone_votes`."""
+    number, held = film.tags.get("cleanup-keep", (len(film.tags) + 1, set()))
+    film.tags["cleanup-keep"] = (number, held | set(range(9000, 9010)))  # the keeps' tags stand
+    for n in range(40):
+        item_id, kept = 9000 + n, n < 10
+        db.run(
+            "INSERT INTO titles (library, id, title, year, imdb_score, imdb_votes, first_seen,"
+            " last_seen, document_id) VALUES ('film', ?, ?, 2020, 6.2, ?, 'x', 'x', 1)",
+            item_id,
+            f"Answered {n}",
+            kept_votes if kept else gone_votes,
+        )
+        db.run(
+            "INSERT INTO verdicts (library, item_id, section, verdict, by, reason, proposed_at,"
+            " due_at, simulated, first_run, last_run, first_seen, last_seen) VALUES"
+            " ('film', ?, 'going', 'delete', 'judge', 'r', 'x', 'x', 0, 'x', 'x', '2000', 'x')",
+            item_id,
+        )
+        if kept:
+            db.run(
+                "INSERT INTO taps (library, item_id, page, action, tag, added)"
+                " VALUES ('film', ?, 'week', 'keep', 'cleanup-keep', 1)",
+                item_id,
+            )
+        else:
+            db.run(
+                "INSERT INTO reviews (library, item_id, mark, section, document_id)"
+                " VALUES ('film', ?, 'pass', 'going', 1)",
+                item_id,
+            )
+
+
+def test_with_answers_enough_the_likeliest_keep_is_asked_first(env):
+    _, db, client, film, _ = env
+    setup(env)
+    first = client.get("/api/v1/review").json()["entries"]
+    assert all(e["kept_alike"] is None for e in first)
+    plain = [e["id"] for e in first if e["library"] == "film" and e["section"] == "going"]
+    last = plain[-1]
+    doc = db.one("SELECT id, doc FROM documents WHERE library = 'film' ORDER BY id DESC LIMIT 1")
+    body = json.loads(doc["doc"])
+    for section in ("going", "needs_you", "later"):
+        for item in body[section]:
+            item["imdb_votes"] = 200_000 if item["id"] == last else 1_000
+    db.run("UPDATE documents SET doc = ? WHERE id = ?", json.dumps(body), doc["id"])
+    answer_enough(db, film, kept_votes=200_000, gone_votes=1_000)
+
+    entries = [e for e in client.get("/api/v1/review").json()["entries"] if e["library"] == "film"]
+    going = [e for e in entries if e["section"] == "going"]
+    assert going[0]["id"] == last
+    assert going[0]["kept_alike"] == [10, 30] and going[-1]["kept_alike"] == [0, 30]
+    assert [e["id"] for e in going[1:]] == plain[:-1]  # ties stay in the list's own order
+    assert going[0]["facts"][-1] == "You kept 10 of the 30 answered titles most like this"
+    assert all(e["kept_alike"] is None for e in entries if e["section"] == "needs_you")
+    page = client.get(url()).text
+    assert f'/title/film/{last}"' in page
+    assert '<p class="muted">You kept 10 of the 30 answered titles most like this</p>' in page
+
+
+def test_a_fault_in_the_estimate_leaves_the_list_in_its_own_order(env):
+    _, db, client, film, _ = env
+    setup(env)
+    plain = [e["id"] for e in client.get("/api/v1/review").json()["entries"]]
+    answer_enough(db, film, kept_votes=200_000, gone_votes=1_000)
+    db.run("UPDATE catalogue SET genres = 'not json'")
+    db.run(
+        "INSERT OR REPLACE INTO catalogue (library, id, title, genres, tags, slug)"
+        " VALUES ('film', 9000, 'Answered 0', 'not json', '[]', 'answered-0')"
+    )
+    body = client.get("/api/v1/review").json()
+    assert [e["id"] for e in body["entries"]] == plain
+    assert all(e["kept_alike"] is None for e in body["entries"])
+    assert client.get(url()).status_code == 200

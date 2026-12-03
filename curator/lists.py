@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Any, Callable
 
+from . import doubt
 from .db import DB, count_rows
 from .document import moment
 
@@ -120,4 +122,34 @@ def answers(db: DB, library: str) -> dict[str, list[dict[str, Any]]]:
     return {
         "kept": [dict(row) for row in kept],
         "let_go": [dict(row) for row in let_go if row["id"] not in held],
+    }
+
+
+def keep_chances(db: DB, library: str, doc: dict) -> dict[int, dict[str, Any]]:
+    """For each title the latest list means to delete: `chance`, the estimate a review list is
+    ordered by, and `alike`, how many of the answered titles most like it were kept (`doubt`).
+    Empty while there are too few answers to go on."""
+    found = answers(db, library)
+    waiting = [item for section in ("going", "later") for item in doc.get(section) or []]
+    if not waiting or not found["kept"]:
+        return {}
+    wanted = {row["id"] for rows in found.values() for row in rows} | {i["id"] for i in waiting}
+    genres = {
+        row["id"]: json.loads(row["genres"])
+        for row in db.all("SELECT id, genres FROM catalogue WHERE library = ?", library)
+        if row["id"] in wanted
+    }
+
+    def facts(row: dict) -> dict:
+        return {**row, "genres": genres.get(row["id"])}
+
+    model = doubt.learn(map(facts, found["kept"]), map(facts, found["let_go"]))
+    if model is None:
+        return {}
+    return {
+        item["id"]: {
+            "chance": doubt.chance(model, facts(item)),
+            "alike": doubt.alike(model, facts(item)),
+        }
+        for item in waiting
     }

@@ -18,6 +18,10 @@ it; this file holds what the code does not say.
   kept in `reviews`: a pass stands while the list carries the proposal it answered (same
   intent, same `proposed_at`), a put-off for the document it was made on. A tag added from any
   page clears the title's mark.
+- Order: once a library has 40 answers, 5 of them keeps, a review list asks about the deletions
+  most likely to be kept first (`doubt.py`, a small naive Bayes over votes, score and genres,
+  learnt from `lists.answers` on every load). It only orders, and adds one line to the card: how
+  many of the answered titles most like this one were kept. Its own number is never shown.
 - API: `api.py` serves `/api/v1` to the phone app. It builds nothing of its own: an endpoint
   takes the view its page takes (`week_view`, `review.queue`, `lists.deleted`) and the pages'
   formatters, and a press goes through `review.press`. Change what a page shows in that shared

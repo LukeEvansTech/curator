@@ -15,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import buttons, lists, review
+from . import buttons, doubt, lists, review
 from .arr import ArrError, TagClient
 from .config import Settings
 from .db import DB
@@ -59,6 +59,8 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         stand = review.standing(view, entry, section)
         state = card_state(view, entry, section)
         due = entry.get("due_at") or ""
+        deletes = review.VERDICT[section] == "delete"
+        alike = (view.get("likely") or {}).get(item_id, {}).get("alike") if deletes else None
         return {
             "library": library,
             "id": item_id,
@@ -67,7 +69,10 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
             "year": int(entry["year"]) if entry.get("year") else None,
             "size_gb": entry.get("size_gb"),
             "size": gb(entry.get("size_gb")),
-            "facts": [text for _, text in shown["fact_list"](entry)],
+            "facts": [text for _, text in shown["fact_list"](entry)]
+            + ([doubt.said(alike)] if alike else []),
+            # Of the answered titles most like this one: how many were kept, of how many.
+            "kept_alike": list(alike) if alike else None,
             "imdb": shown["imdb_fact"](entry),
             "imdb_url": shown["imdb_link"](
                 view["imdb"].get(item_id, ""), entry["title"], entry.get("year")
