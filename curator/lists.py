@@ -81,3 +81,43 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
         "pages": pages,
         "recycle_days": recycle_days,
     }
+
+
+# The most answers given, a list each: the judge is shown fewer, and the reply stays small.
+ANSWERS_MOST = 500
+
+
+def answers(db: DB, library: str) -> dict[str, list[dict[str, Any]]]:
+    """What a person has answered about a library's deletion proposals, newest first: `kept` is
+    every title kept by a press that still stands, made while the list meant to delete it;
+    `let_go` is every title seen and left to go that the list still means to delete (or has).
+    The judge is shown these at its next run."""
+    facts = "ti.title, ti.year, ti.imdb_score, ti.imdb_votes"
+    # The verdict a title had at a moment: its newest row first seen by then.
+    verdict = (
+        "(SELECT v.verdict FROM verdicts v WHERE v.library = {0}.library"
+        " AND v.item_id = {0}.item_id{1} ORDER BY v.id DESC LIMIT 1)"
+    )
+    kept = db.all(
+        f"SELECT t.item_id AS id, max(t.at) AS at, {facts} FROM taps t"  # nosec B608
+        " JOIN titles ti ON ti.library = t.library AND ti.id = t.item_id"
+        " WHERE t.library = ? AND t.action = 'keep' AND t.added = 1 AND t.confirmed = 1"
+        f" AND t.undone_at IS NULL AND {verdict.format('t', ' AND v.first_seen <= t.at')} = 'delete'"
+        " GROUP BY t.item_id ORDER BY at DESC, t.item_id LIMIT ?",
+        library,
+        ANSWERS_MOST,
+    )
+    held = {row["id"] for row in kept}
+    let_go = db.all(
+        f"SELECT r.item_id AS id, r.at, {facts} FROM reviews r"  # nosec B608
+        " JOIN titles ti ON ti.library = r.library AND ti.id = r.item_id"
+        " WHERE r.library = ? AND r.mark = 'pass' AND r.section IN ('going', 'later')"
+        f" AND {verdict.format('r', '')} = 'delete'"
+        " ORDER BY r.at DESC, r.item_id LIMIT ?",
+        library,
+        ANSWERS_MOST,
+    )
+    return {
+        "kept": [dict(row) for row in kept],
+        "let_go": [dict(row) for row in let_go if row["id"] not in held],
+    }

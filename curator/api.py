@@ -208,6 +208,13 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
             "library": library_of(seen[library]),
         }
 
+    @app.get("/api/v1/answers/{library}")
+    def api_answers(library: str) -> Any:
+        """A library's answered deletion proposals, for the judge to learn from at its next run."""
+        if library not in LIBRARIES:
+            return refused(400, "That request names a library this app does not have.")
+        return {"library": library, **lists.answers(db, library)}
+
     @app.get("/api/v1/deleted")
     def api_deleted(library: str = "", page: int = 1) -> dict:
         """What the runs took, largest first, a page at a time."""
