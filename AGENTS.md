@@ -25,7 +25,7 @@ it; this file holds what the code does not say.
 - Posters: `/poster/{library}/{id}` fetches a title's poster from its service once and keeps it
   under `posters/` in the data directory, so a title that has left the library still shows one.
   The IMDb ID comes from the library read into `links`, which is never cleared for the same
-  reason. `DESIGN.md` describes the look.
+  reason. The look is the shared design in fieldkit (`fieldkit/design/`, `DESIGN.md` there); Curator has no style sheet of its own.
 - Deployed on the home cluster as `curator`, which alerts on
   `curator_last_document_timestamp_seconds` from `GET /metrics`. The cluster runs the image of the
   latest `v*` tag: a merge to `main` deploys nothing until a tag is pushed and the pin PR merges.

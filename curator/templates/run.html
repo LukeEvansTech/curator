@@ -1,62 +1,69 @@
 {% extends "base.html" %}
-{% block title %}{{ names[run.library] }} run · curator{% endblock %}
+{% block title %}{{ names[run.library] }} run · Curator{% endblock %}
+{% from "_bits.html" import line %}
+{% macro group(title, pairs) %}
+<section class="panel">
+  <header><h2>{{ title }}</h2></header>
+  <div class="pad"><dl class="facts">{% for k, v in pairs %}<dt>{{ k | replace('counts.', '') | replace('_', ' ') }}</dt><dd>{{ v }}</dd>{% endfor %}</dl></div>
+</section>
+{% endmacro %}
 {% block main %}
+<p class="muted"><a href="/runs">Runs</a> / {{ names[run.library] }}</p>
 <h1>{{ names[run.library] }} run, {{ run.generated_at | when }}</h1>
-<p class="meta">{{ run.run_id or 'No run id' }} · document version {{ run.version }}{% if run.documents > 1 %} · published {{ run.documents }} times{% endif %}</p>
-<dl class="facts">
-  <div><dt>Mode</dt><dd>{{ 'Act' if run.mode == 'act' else 'Dry run' }}</dd></div>
-  <div><dt>Received</dt><dd>{{ run.received_at | when }}</dd></div>
-  <div><dt>Next run</dt><dd>{{ run.next_run_at | when }}</dd></div>
-  <div><dt>Cap</dt><dd class="num">{{ run.cap }} a run</dd></div>
-  <div><dt>Going</dt><dd class="num">{{ run.going_n }} · {{ run.going_gb | gb }}</dd></div>
-  <div><dt>Later</dt><dd class="num">{{ run.later_n }}</dd></div>
-  <div><dt>Kept for a year</dt><dd class="num">{{ run.kept_n }}</dd></div>
-  <div><dt>Needs you</dt><dd class="num">{{ run.needs_n }}</dd></div>
-  <div><dt>{{ 'Deleted' if run.mode == 'act' else 'Would have gone' }}</dt><dd class="num">{{ run.deleted_n }} · {{ run.deleted_gb | gb }}</dd></div>
-</dl>
-{% if blocks %}<div class="banner"><b>Blocked, so nothing was deleted.</b><ul>{% for b in blocks %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
+<p class="muted">{{ run.run_id or 'No run id' }} · document version <span class="num">{{ run.version }}</span>{% if run.documents > 1 %} · published {{ run.documents }} times{% endif %}</p>
+{% if blocks %}{{ line('bad', 'Blocked, so nothing was deleted.') }}{% for b in blocks %}{{ line('warn', '', b) }}{% endfor %}{% endif %}
+<section class="panel">
+  <header><h2>Run</h2></header>
+  <div class="pad"><dl class="facts">
+    <dt>Mode</dt><dd><span class="badge">{{ 'Act' if run.mode == 'act' else 'Dry run' }}</span></dd>
+    <dt>Received</dt><dd>{{ run.received_at | when }}</dd>
+    <dt>Next run</dt><dd>{{ run.next_run_at | when }}</dd>
+    <dt>Cap</dt><dd class="num">{{ run.cap }} a run</dd>
+    <dt>Going</dt><dd class="num">{{ run.going_n }} · {{ run.going_gb | gb }}</dd>
+    <dt>Later</dt><dd class="num">{{ run.later_n }}</dd>
+    <dt>Kept for a year</dt><dd class="num">{{ run.kept_n }}</dd>
+    <dt>Needs you</dt><dd class="num">{{ run.needs_n }}</dd>
+    <dt>{{ 'Deleted' if run.mode == 'act' else 'Would have gone' }}</dt><dd class="num">{{ run.deleted_n }} · {{ run.deleted_gb | gb }}</dd>
+  </dl></div>
+</section>
 
-<h2 class="rule-head">Plan</h2>
-{% if funnel %}
-<dl class="facts">{% for k, v in funnel.items() %}<div><dt>{{ k | replace('counts.', '') | replace('_', ' ') }}</dt><dd class="num">{{ v }}</dd></div>{% endfor %}</dl>
-{% else %}<div class="empty"><p>This document carries no plan counts (they arrive with document version 2).</p></div>{% endif %}
+{% if funnel %}{{ group('Plan', funnel.items()) }}
+{% else %}<section class="panel"><header><h2>Plan</h2></header><div class="state"><p>This document carries no plan counts.</p><p class="muted">They arrive with document version 2.</p></div></section>{% endif %}
 
-<h2 class="rule-head">Judge</h2>
-{% if judge or run.judge_status or run.model or run.judge_batches is not none or run.judge_failed is not none or run.tokens_in is not none or run.tokens_out is not none %}
-<dl class="facts">
-  {% if run.judge_status %}<div><dt>Status</dt><dd>{{ run.judge_status }}</dd></div>{% endif %}
-  {% if run.model %}<div><dt>Model</dt><dd>{{ run.model }}</dd></div>{% endif %}
-  {% if run.judge_batches is not none %}<div><dt>Batches</dt><dd class="num">{{ run.judge_batches }}</dd></div>{% endif %}
-  {% if run.judge_failed is not none %}<div><dt>Failed batches</dt><dd class="num {{ 'bad-text' if run.judge_failed }}">{{ run.judge_failed }}</dd></div>{% endif %}
-  {% if run.tokens_in is not none %}<div><dt>Tokens in</dt><dd class="num">{{ '{:,}'.format(run.tokens_in) }}</dd></div>{% endif %}
-  {% if run.tokens_out is not none %}<div><dt>Tokens out</dt><dd class="num">{{ '{:,}'.format(run.tokens_out) }}</dd></div>{% endif %}
-  {% if run.tokens_in is not none or run.tokens_out is not none %}<div><dt>Estimated cost</dt><dd class="num">{{ cost(run.tokens_in, run.tokens_out) }}</dd></div>{% endif %}
-  {% for k, v in judge.items() %}<div><dt>{{ k | replace('_', ' ') }}</dt><dd>{{ v }}</dd></div>{% endfor %}
-</dl>
-{% else %}<div class="empty"><p>This document carries no judge figures.</p></div>{% endif %}
+<section class="panel">
+  <header><h2>Judge</h2></header>
+  {% if judge or run.judge_status or run.model or run.judge_batches is not none or run.judge_failed is not none or run.tokens_in is not none or run.tokens_out is not none %}
+  <div class="pad"><dl class="facts">
+    {% if run.judge_status %}<dt>Status</dt><dd>{{ run.judge_status }}</dd>{% endif %}
+    {% if run.model %}<dt>Model</dt><dd>{{ run.model }}</dd>{% endif %}
+    {% if run.judge_batches is not none %}<dt>Batches</dt><dd class="num">{{ run.judge_batches }}</dd>{% endif %}
+    {% if run.judge_failed is not none %}<dt>Failed batches</dt><dd>{% if run.judge_failed %}<span class="badge bad num">{{ run.judge_failed }}</span>{% else %}<span class="num">{{ run.judge_failed }}</span>{% endif %}</dd>{% endif %}
+    {% if run.tokens_in is not none %}<dt>Tokens in</dt><dd class="num">{{ '{:,}'.format(run.tokens_in) }}</dd>{% endif %}
+    {% if run.tokens_out is not none %}<dt>Tokens out</dt><dd class="num">{{ '{:,}'.format(run.tokens_out) }}</dd>{% endif %}
+    {% if run.tokens_in is not none or run.tokens_out is not none %}<dt>Estimated cost</dt><dd class="num">{{ cost(run.tokens_in, run.tokens_out) }}</dd>{% endif %}
+    {% for k, v in judge.items() %}<dt>{{ k | replace('_', ' ') }}</dt><dd>{{ v }}</dd>{% endfor %}
+  </dl></div>
+  {% else %}<div class="state"><p>This document carries no judge figures.</p></div>{% endif %}
+</section>
 
-<h2 class="rule-head">Executor</h2>
-{% if executor %}
-<dl class="facts">{% for k, v in executor.items() %}<div><dt>{{ k | replace('_', ' ') }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
-{% else %}<div class="empty"><p>This document carries no executor totals.</p></div>{% endif %}
+{% if executor %}{{ group('Executor', executor.items()) }}
+{% else %}<section class="panel"><header><h2>Executor</h2></header><div class="state"><p>This document carries no executor totals.</p></div></section>{% endif %}
 
-{% for name, g in groups.items() %}
-<h2 class="rule-head">{{ name | replace('_', ' ') }}</h2>
-<dl class="facts">{% for k, v in g.items() %}<div><dt>{{ k | replace('_', ' ') }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
-{% endfor %}
-{% if singles %}
-<h2 class="rule-head">Other</h2>
-<dl class="facts">{% for k, v in singles.items() %}<div><dt>{{ k | replace('_', ' ') }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
-{% endif %}
+{% for name, g in groups.items() %}{{ group(name | replace('_', ' ') | capitalize, g.items()) }}{% endfor %}
+{% if singles %}{{ group('Other', singles.items()) }}{% endif %}
 
 {% if deleted %}
-<h2 class="rule-head">{{ 'Deleted' if run.mode == 'act' else 'Would have gone' }} <span class="n">{{ deleted | length }}</span></h2>
-<ul class="rows">{% for a in deleted %}<li><div class="top-line"><a href="/title/{{ a.library }}/{{ a.item_id }}">{{ a.title }}{% if a.year %} ({{ a.year }}){% endif %}</a><span class="num">{{ a.size_gb | gb }}</span></div></li>{% endfor %}</ul>
+<section class="panel">
+  <header><h2>{{ 'Deleted' if run.mode == 'act' else 'Would have gone' }}</h2><span class="muted num">{{ deleted | length }}</span></header>
+  {% for a in deleted %}<div class="item"><div><b><a href="/title/{{ a.library }}/{{ a.item_id }}">{{ a.title }}{% if a.year %} ({{ a.year }}){% endif %}</a></b><small class="num">{{ a.size_gb | gb }}</small></div></div>{% endfor %}
+</section>
 {% endif %}
 
-<h2 class="rule-head">Digest</h2>
-{% if run.digest %}<pre class="digest">{{ run.digest }}</pre>
-{% else %}<div class="empty"><p>This document carries no digest text.</p></div>{% endif %}
+<section class="panel">
+  <header><h2>Digest</h2></header>
+  {% if run.digest %}<div class="pad"><pre class="cmd" tabindex="0">{{ run.digest }}</pre></div>
+  {% else %}<div class="state"><p>This document carries no digest text.</p></div>{% endif %}
+</section>
 
-<p class="stack"><a class="button" href="/run/{{ run.library }}/{{ run.run_key | urlencode }}/document">The document as received (JSON)</a></p>
+<p><a class="btn" href="/run/{{ run.library }}/{{ run.run_key | urlencode }}/document">The document as received (JSON)</a></p>
 {% endblock %}
