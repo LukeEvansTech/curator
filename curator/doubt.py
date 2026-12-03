@@ -76,6 +76,8 @@ def _logit(model: dict[str, Any], row: dict) -> float:
     logit = math.log((model["n"][True] + 1) / (model["n"][False] + 1))
     for name in features(row):
         kind = name.split(":")[0]
+        if not model["seen"][True].get(name) and not model["seen"][False].get(name):
+            continue  # a fact no answered title has says nothing either way
         # Laplace smoothing: one imagined title on each side, with and without the fact.
         rate = {
             side: (model["seen"][side].get(name, 0) + 1) / (model["known"][side][kind] + 2)
