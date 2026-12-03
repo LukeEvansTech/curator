@@ -31,7 +31,7 @@ from fieldkit import runs as fk_runs
 from fieldkit.metrics import Family
 from starlette.concurrency import run_in_threadpool
 
-from . import allow, api, buttons, ingest, lists, review
+from . import allow, api, buttons, doubt, ingest, lists, review
 from .arr import (
     POSTER_WIDTHS,
     TAG_DELETE,
@@ -394,6 +394,12 @@ def create_app(
         view["run_key"] = ingest.run_key(doc, doc_id)
         view["imdb"] = imdb_ids(library) if links else {}
         view["marks"] = review.marks(db, library)
+        try:
+            view["likely"] = lists.keep_chances(db, library, doc)
+        except Exception:  # pylint: disable=broad-exception-caught
+            # The order is a convenience: a fault in it must never take a page down.
+            log.exception("could not estimate the keeps for %s", library)
+            view["likely"] = {}
         ids = {i["id"] for k in ("going", "later", "kept", "needs_you") for i in doc.get(k) or []}
         # Taps are reconciled with the tags (a pending add confirmed, a removed tag's tap closed)
         # only under the lock the buttons hold and on a read taken inside it, so an older read
@@ -535,9 +541,12 @@ def create_app(
             main, second = review.choices(
                 now["section"], card_state(view, now["item"], now["section"])["buttons"]
             )
+            deletes = review.VERDICT[now["section"]] == "delete"
+            guess = (view.get("likely") or {}).get(now["item"]["id"], {}) if deletes else {}
             now = {
                 **now,
                 "view": view,
+                "guess": doubt.said(guess.get("alike")),
                 "main": main,
                 "second": second,
                 "out": imdb_link(

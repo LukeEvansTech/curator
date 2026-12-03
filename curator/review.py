@@ -111,12 +111,23 @@ def still_going(view: dict) -> list[dict]:
     return [i for i in view["doc"].get("going") or [] if standing(view, i, "going") != "keep"]
 
 
+def in_order(view: dict, section: str) -> list[dict]:
+    """A section's titles as they are asked: This week's order, or, once there are answers enough
+    to estimate from (`view["likely"]`), the deletions a person most likely keeps first."""
+    items = view["doc"][section]
+    likely = view.get("likely") or {}
+    if not likely or VERDICT[section] != "delete":
+        return items
+    # (stable, so ties stay in the list's own order)
+    return sorted(items, key=lambda item: -likely.get(item["id"], {}).get("chance", 0.0))
+
+
 def queue(views: dict[str, dict], scope: str) -> list[dict]:
-    """Every title a list holds, films first, in the order This week shows them."""
+    """Every title a list holds, films first, each section in the order it is asked."""
     out = []
     for library, view in views.items():
         for section in SCOPES[scope] if view["doc"] else ():
-            for item in view["doc"][section]:
+            for item in in_order(view, section):
                 stand = standing(view, item, section)
                 if stand:
                     out.append(

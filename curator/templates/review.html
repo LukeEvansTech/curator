@@ -31,6 +31,7 @@
     <p class="tag"><span>{{ names[now.library] }}</span> <span class="{{ now.section | replace('_', '-') }}">{% if now.section == 'going' %}{{ 'Going' if v.doc.mode == 'act' else 'Would go' }} {{ v.doc.next_run_at | shortday }}{% elif now.section == 'kept' %}Kept for a year{% elif now.section == 'later' %}Later{% else %}Needs you{% endif %}</span></p>
     <h1><a class="stage-t" href="/title/{{ now.library }}/{{ item.id }}">{{ item.title }}</a>{% if item.year %} <span class="year">({{ item.year }})</span>{% endif %}</h1>
     {{ facts_row(item, now.out, item.title) }}
+    {% if now.guess %}<p class="guess">{{ now.guess }}</p>{% endif %}
   </div>
   {% if item.reason %}<p class="reason">{% if byline.get(item.by) %}<span class="who">{{ byline.get(item.by) }}</span>{% endif %}{{ item.reason }}</p>{% endif %}
   {% if item.overview %}<p class="overview">{{ item.overview }}</p>{% endif %}
