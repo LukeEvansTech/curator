@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% block title %}This week · Curator{% endblock %}
+{% block title %}This week{% endblock %}
 {% from "_bits.html" import line %}
+{% import "fieldkit_page.html" as fkp %}
 {% block main %}
 <h1>This week</h1>
 {# Films run long on a phone, so the way to the other library stays in reach. #}
@@ -13,23 +14,23 @@
   <div class="stack">
   <h2>{{ names[v.library] }}</h2>
   {% if not v.doc %}
-  <div class="panel"><div class="state"><p>No review document yet.</p><p class="muted">The next weekly run publishes one.</p></div></div>
+  <div class="panel">{{ fkp.empty("No review document yet.", "The next weekly run publishes one.") }}</div>
   {% else %}
   {% set doc = v.doc %}
   {% set rehearsal = doc.mode != 'act' %}
-  <p class="muted">Published {{ doc.generated_at | when }} · <a href="/run/{{ v.library }}/{{ v.run_key | urlencode }}">this run</a></p>
+  <p class="muted">Published {{ doc.generated_at | local }} · <a href="/run/{{ v.library }}/{{ v.run_key | urlencode }}">this run</a></p>
   <div class="stats">
     <div class="panel stat">
       <span class="label"><span class="badge {{ 'warn' if rehearsal else 'bad' }}">{{ 'Would go' if rehearsal else 'Going' }}</span> on {{ doc.next_run_at | day }}</span>
       <span class="value num">{{ v.going | length }}</span>
       <span class="label">{{ v.going | total_gb }} · at most {{ doc.cap }} a run{% set saved = (doc.going | length) - (v.going | length) %}{% if saved %} · {{ saved }} kept by you{% endif %}</span>
     </div>
-    <div class="panel stat"><span class="label">Later</span><span class="value num">{{ doc.later | length }}</span></div>
-    <div class="panel stat"><span class="label">Kept for a year</span><span class="value num">{{ doc.kept | length }}</span></div>
-    <div class="panel stat"><span class="label">Need you</span><span class="value num">{{ doc.needs_you | length }}</span></div>
-    <div class="panel stat"><span class="label">{{ 'Would have gone' if rehearsal else 'Deleted' }} last run</span><span class="value num">{{ doc.deleted | length }}</span></div>
+    {{ fkp.stat("Later", doc.later | length) }}
+    {{ fkp.stat("Kept for a year", doc.kept | length) }}
+    {{ fkp.stat("Need you", doc.needs_you | length) }}
+    {{ fkp.stat(('Would have gone' if rehearsal else 'Deleted') ~ " last run", doc.deleted | length) }}
   </div>
-  {% for n in notices(v) %}
+  {% for n in library_notices(v) %}
   {{ line('bad' if n.tone == 'bad' else 'warn', n.lead, n.text) }}
   {% for b in n.points %}{{ line('warn', '', b) }}{% endfor %}
   {% endfor %}
@@ -38,7 +39,7 @@
     <header><h3>{{ 'Would go' if rehearsal else 'Going' }} on {{ doc.next_run_at | day }}</h3><span class="muted num">{{ v.going | length }}</span></header>
     <div class="pad"><p class="muted">Leave a title alone and the next run deletes it. Keep protects it for good. <a href="/review">Go through them one at a time</a>.</p></div>
     {% for item in doc.going %}{% set section = 'going' %}{% include "_card.html" %}
-    {% else %}<div class="state"><p>Nothing is due at the next run.</p></div>{% endfor %}
+    {% else %}{{ fkp.empty("Nothing is due at the next run.") }}{% endfor %}
   </section>
 
   {% if doc.needs_you %}

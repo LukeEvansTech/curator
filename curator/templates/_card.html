@@ -1,5 +1,6 @@
 {# One title on This week. `v` is the library's view, `item` the entry, `section` its list. #}
 {% from "_bits.html" import poster, facts_row %}
+{% import "fieldkit_page.html" as fkp %}
 {% set st = card_state(v, item, section) %}
 {% set out = imdb_link(v.imdb.get(item.id, ''), item.title, item.year) %}
 <div class="item" id="{{ v.library }}-{{ item.id }}">
@@ -10,7 +11,7 @@
     {% if section == 'later' and item.due_at %}<small>Due {{ item.due_at | day }}</small>{% endif %}
     {% if item.reason %}<p>{% if byline.get(item.by) %}<span class="badge">{{ byline.get(item.by) }}</span> {% endif %}{{ item.reason }}</p>{% endif %}
     {% if item.overview %}<details><summary>Synopsis</summary><p>{{ item.overview }}</p></details>{% endif %}
-    {% if st.note %}<p class="status"><span><i class="dot {{ 'ok' if st.tone == 'kept' else 'bad' if st.tone == 'gone' else 'warn' }}"></i>{{ st.note }}</span></p>{% endif %}
+    {% if st.note %}{{ fkp.status_line([('ok' if st.tone == 'kept' else 'bad' if st.tone == 'gone' else 'warn', st.note)]) }}{% endif %}
     {% if st.buttons %}
     <div class="row">
       {% for action, label in st.buttons %}

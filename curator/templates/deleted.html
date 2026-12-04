@@ -1,10 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Deleted · Curator{% endblock %}
-{% from "_bits.html" import poster, library_filter, pager %}
+{% block title %}Deleted{% endblock %}
+{% from "_bits.html" import poster %}
+{% import "fieldkit_page.html" as fkp %}
 {% block main %}
 <h1>Deleted</h1>
 <p class="muted">What went and when, largest first. {{ deleted_n }} deleted in all, {{ total | gb }}. A deleted file stays in the {{ service.film }} or {{ service.tv }} recycle bin for {{ recycle_days }} days.</p>
-{{ library_filter('/deleted', library, 'Show') }}
+<form class="panel filters" method="get" action="/deleted" aria-label="Filter">
+  {{ fkp.select("library", "Library", names.items(), library, "Both") }}
+  {{ fkp.buttons("/deleted" if library else "") }}
+</form>
 {% if rows %}
 <div class="panel">
   {% for a in rows %}
@@ -13,7 +17,7 @@
     {{ poster(a.library, a.item_id, out) }}
     <div>
       <b><a href="/title/{{ a.library }}/{{ a.item_id }}">{{ a.title }}{% if a.year %} ({{ a.year }}){% endif %}</a></b>
-      <small>{{ names[a.library] }} · {{ a.at | when }} · {{ a.size_gb | gb }} · <a href="{{ out }}" target="_blank" rel="noopener noreferrer">IMDb</a>{% if a.reason %} · {{ a.reason }}{% endif %}</small>
+      <small>{{ names[a.library] }} · {{ a.at | local }} · {{ a.size_gb | gb }} · <a href="{{ out }}" target="_blank" rel="noopener noreferrer">IMDb</a>{% if a.reason %} · {{ a.reason }}{% endif %}</small>
       {% if a.kind != 'deleted' %}<p><span class="badge warn">Dry run</span> Nothing was deleted.</p>
       {% elif a.in_bin %}<p><span class="badge ok">In the recycle bin</span> until {{ a.bin_until | day }}. To restore: move the files back from the recycle bin, then re-add {{ a.title }}{% if a.year %} ({{ a.year }}){% endif %} in {{ service[a.library] }} and give it cleanup-keep so the next run leaves it.</p>
       {% else %}<p><span class="badge">Past the recycle bin</span> since {{ a.bin_until | day }}: restoring means adding it in {{ service[a.library] }} and downloading it again.</p>{% endif %}
@@ -21,8 +25,8 @@
   </div>
   {% endfor %}
 </div>
-{{ pager('/deleted', library, page_no, pages, count, deleted_page, 'entries') }}
+{{ fkp.pager(pg, "/deleted", request.query_params, "entries") }}
 {% else %}
-<div class="panel"><div class="state"><p>Nothing has been deleted, or no run has reported a deletion yet.</p></div></div>
+<div class="panel">{{ fkp.empty("Nothing has been deleted, or no run has reported a deletion yet.") }}</div>
 {% endif %}
 {% endblock %}

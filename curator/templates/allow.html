@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Allow list · Curator{% endblock %}
+{% block title %}Allow list{% endblock %}
 {% from "_bits.html" import poster, facts_row, line %}
+{% import "fieldkit_page.html" as fkp %}
 {# One title. Remove wherever cleanup-keep is on it; Add only in the Add view, and only where it
    would change something: the keep tag already protects for good and is not this app's to set. #}
 {% macro entry(r, back, offer) %}
@@ -29,39 +30,33 @@
 {% block main %}
 <h1>Allow list</h1>
 <p class="muted">Every title the cleanup will not touch, as {{ service.film }} and {{ service.tv }} hold it.
-{% for k, r in refreshed.items() %}{{ names[k] }} read {{ r.at | ago if r.at else 'never' }}{% if r and not r.ok %} (<span class="badge bad">failed: {{ r.message }}</span>){% endif %}{{ '; ' if not loop.last else '.' }}{% endfor %}</p>
+{% for k, r in refreshed.items() %}{{ names[k] }} read {{ r.at | ago }}{% if r and not r.ok %} (<span class="badge bad">failed: {{ r.message }}</span>){% endif %}{{ '; ' if not loop.last else '.' }}{% endfor %}</p>
 {% for k in unread %}{{ line('bad', service[k] ~ ' could not be read just now.', names[k] ~ ' show their tags as of the last full read, which may be out of date.') }}{% endfor %}
-<nav class="filter-links" aria-label="Allow list">
-  <a href="/allow" {% if not adding %}aria-current="true"{% endif %}>On the list</a>
-  <a href="/allow?show=all" {% if adding %}aria-current="true"{% endif %}>Add a title</a>
-</nav>
+{{ fkp.filter_links("/allow", {}, "show", [("all", "Add a title")], "all" if adding else "", "On the list") }}
 {% set back = '/allow?' ~ ({'q': q, 'library': library, 'why': why, 'show': 'all' if adding else ''} | urlencode) %}
 
 {% if adding %}
 <form class="panel filters" method="get" action="/allow" aria-label="Find a title">
   <input type="hidden" name="show" value="all">
-    <label class="field">Find a title<input class="input" type="search" name="q" value="{{ q }}" placeholder="Part of its title"></label>
-    <label class="field">Library
-      <select class="input" name="library"><option value="">Both</option>{% for k, n in names.items() %}<option value="{{ k }}"{{ ' selected' if library == k }}>{{ n }}</option>{% endfor %}</select></label>
-  <button class="btn primary" type="submit">Search</button>
+  {{ fkp.text("q", "Find a title", q, "search") }}
+  {{ fkp.select("library", "Library", names.items(), library, "Both") }}
+  {{ fkp.buttons() }}
 </form>
 {% if not q %}
-<div class="panel"><div class="state"><p>{% if counts.film or counts.tv %}Search for a title, then add it.{% else %}The libraries have not been read yet.{% endif %}</p><p class="muted">{% if counts.film or counts.tv %}An added title carries cleanup-keep, and no run deletes it.{% else %}Read them now from <a href="/ops">Ops</a>.{% endif %}</p></div></div>
+<div class="panel">{% if counts.film or counts.tv %}{{ fkp.empty("Search for a title, then add it.", "An added title carries cleanup-keep, and no run deletes it.") }}{% else %}{{ fkp.empty("The libraries have not been read yet.", "Read them now from Ops.", "Ops", "/ops") }}{% endif %}</div>
 {% elif rows %}
 <p class="muted">{{ '{:,}'.format(total) }} title{{ '' if total == 1 else 's' }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
 <div class="panel">{% for r in rows %}{{ entry(r, back, true) }}{% endfor %}</div>
 {% else %}
-<div class="panel"><div class="state"><p>Nothing in the library matches.</p><p class="muted">Try less of the title.</p></div></div>
+<div class="panel">{{ fkp.empty("Nothing in the library matches.", "Try less of the title.") }}</div>
 {% endif %}
 
 {% else %}
 <form class="panel filters" method="get" action="/allow" aria-label="Filter the allow list">
-    <label class="field">Search<input class="input" type="search" name="q" value="{{ q }}" placeholder="Title"></label>
-    <label class="field">Library
-      <select class="input" name="library"><option value="">Both</option>{% for k, n in names.items() %}<option value="{{ k }}"{{ ' selected' if library == k }}>{{ n }}</option>{% endfor %}</select></label>
-    <label class="field">Why
-      <select class="input" name="why"><option value="">Any reason</option>{% for k, n in whys.items() %}<option value="{{ k }}"{{ ' selected' if why == k }}>{{ n }}</option>{% endfor %}</select></label>
-  <button class="btn primary" type="submit">Filter</button>{% if q or library or why %}<a class="btn" href="/allow">Clear</a>{% endif %}
+  {{ fkp.text("q", "Search", q, "search") }}
+  {{ fkp.select("library", "Library", names.items(), library, "Both") }}
+  {{ fkp.select("why", "Why", whys.items(), why, "Any reason") }}
+  {{ fkp.buttons("/allow" if q or library or why else "") }}
 </form>
 {% if rows %}
 <p class="muted">{{ '{:,}'.format(total) }} title{{ '' if total == 1 else 's' }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
@@ -81,7 +76,7 @@
 </section>
 {% endif %}
 {% else %}
-<div class="panel"><div class="state"><p>{% if counts.film or counts.tv %}Nothing on the allow list matches.{% else %}The libraries have not been read yet.{% endif %}</p><p class="muted">{% if counts.film or counts.tv %}Clear the search, or look in Add a title.{% else %}Read them now from <a href="/ops">Ops</a>.{% endif %}</p></div></div>
+<div class="panel">{% if counts.film or counts.tv %}{{ fkp.empty("Nothing on the allow list matches.", "Clear the search, or look in Add a title.") }}{% else %}{{ fkp.empty("The libraries have not been read yet.", "Read them now from Ops.", "Ops", "/ops") }}{% endif %}</div>
 {% endif %}
 {% endif %}
 <form method="post" action="/allow/refresh"><input type="hidden" name="back" value="/allow"><button type="submit" class="btn">Read the libraries again</button></form>
