@@ -296,12 +296,13 @@ def test_an_unknown_api_path_answers_in_the_api_error_shape(env):
     assert "error" not in client.get("/nothing").text  # a page's 404 is the page's own
 
 
-def test_only_configured_hosts_are_answered(env, monkeypatch):
+def test_only_configured_hosts_are_answered(tmp_path, monkeypatch):
     from curator import config
     from curator.db import DB, SCHEMA
     from curator.web import create_app
     from fastapi.testclient import TestClient
 
+    monkeypatch.setenv("CURATOR_DATA", str(tmp_path))
     monkeypatch.setenv("CURATOR_PUBLIC_URL", "https://curator.example")
     monkeypatch.setenv("CURATOR_ALLOWED_HOSTS", "curator.custom.svc.cluster.local")
     s = config.load()

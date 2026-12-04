@@ -50,7 +50,7 @@ it; this file holds what the code does not say.
   (fieldkit's `guard.same_origin`, on every route) reads `Origin` and `Sec-Fetch-Site`, which the
   test client does not send; a referrer policy that blanks `Origin` once refused every press.
   Press a new form in a real browser before shipping.
-- **Only named hosts are answered** (`guard.HostGuard`): the public URL's and those in
+- **Only named hosts are answered** (`guard.HostGuard`): the host of the public URL and those in
   `CURATOR_ALLOWED_HOSTS`. The judges post to the in-cluster service name, so the deployment must
   list it there or every publish is refused with 400.
 - **Undo removes only what this app added.** A tap is recorded after the service confirms the tag
