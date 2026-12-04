@@ -16,18 +16,19 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, Form, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
-    PlainTextResponse,
     RedirectResponse,
     Response,
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fieldkit import design, metrics
+from fieldkit import api as fk_api
+from fieldkit import design, guard, metrics
 from fieldkit import runs as fk_runs
+from fieldkit import scheduler
 from fieldkit.metrics import Family
 from starlette.concurrency import run_in_threadpool
 
@@ -152,35 +153,31 @@ def create_app(
 ) -> FastAPI:
     db = db or DB(s.db_path, SCHEMA)
     clients = clients or default_clients(s)
-    app = FastAPI(title="curator", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="curator",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        # No login here, so no CSRF cookie: a write another site made the browser send is refused.
+        dependencies=[Depends(guard.same_origin)],
+    )
+    hosts = guard.allowed_hosts(s.allowed_hosts, s.public_url)
+    guard.warn_if_open(hosts)
+    app.add_middleware(guard.HostGuard, hosts=hosts)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     design.mount(app)
     tz = ZoneInfo(s.timezone)
     live_cache: dict[str, tuple[float, dict[str, frozenset[int]]]] = {}
 
     @app.middleware("http")
-    async def guard(request: Request, call_next):
-        """Refuse a browser write another site sent (no login here, so no CSRF cookie), and send
-        a policy that lets nothing load from anywhere else and no script run at all."""
-        if request.method in ("POST", "PUT", "DELETE"):
-            site = request.headers.get("sec-fetch-site", "")
-            origin = request.headers.get("origin", "")
-            if origin == "null" and site == "same-origin":
-                # A page under a no-referrer policy has its origin withheld even from its own
-                # site. The browser's own account of where the press came from then decides.
-                origin = ""
-            origin = origin or request.headers.get("referer") or ""
-            host = urllib.parse.urlsplit(origin).netloc
-            if (site and site not in ("same-origin", "none")) or (
-                origin and host != request.headers.get("host", "")
-            ):
-                return PlainTextResponse("cross-site request refused", status_code=403)
+    async def headers(request: Request, call_next):
+        """Send a policy that lets nothing load from anywhere else and no script run at all."""
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         # This site's own address goes to this site and to nobody else. `no-referrer` would
-        # also blank the Origin of this site's own presses, which the check above reads.
+        # also blank the Origin of this site's own presses, which the cross-site check reads.
         response.headers["Referrer-Policy"] = "same-origin"
         if response.headers.get("content-type", "").startswith("text/html"):
             response.headers["Cache-Control"] = "no-store"
@@ -270,8 +267,6 @@ def create_app(
         return allow.refresh_all(db, {lib: clients[lib] for lib in LIBRARIES}, trigger)
 
     if start_scheduler:
-        from fieldkit import scheduler
-
         scheduler.start(s.allow_schedule, s.timezone, refresh_all, name="allow list refresh")
         # A restart that cost a scheduled read does it now; no history reads once, as before.
         if scheduler.missed(s.allow_schedule, s.timezone, ledger.last_started(db)):
@@ -496,6 +491,15 @@ def create_app(
     tpl.env.globals["card_state"] = card_state
     shown = {**tpl.env.filters, **tpl.env.globals, "imdb_ids": imdb_ids}
     api.attach(app, s, db, clients, week_view, shown, live_cache)
+    # The two routes every app's phone screen reads, over the allow-list refresh ledger.
+    fk_api.mount(
+        app,
+        name="curator",
+        version=s.version,
+        db=db,
+        ledger=ledger,
+        next_run=lambda: scheduler.next_time(s.allow_schedule, s.timezone),
+    )
 
     def live_or_none(library: str) -> dict[str, frozenset[int]] | None:
         """The decision tags read now, or None when the service is unset or could not be read."""

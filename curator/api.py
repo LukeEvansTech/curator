@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fieldkit import api as fk
 from starlette.concurrency import run_in_threadpool
 
 from . import buttons, doubt, lists, review
@@ -135,7 +136,7 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         return {library: week_view(library) for library in LIBRARIES}
 
     def refused(status: int, message: str) -> JSONResponse:
-        return JSONResponse({"ok": False, "error": message}, status_code=status)
+        return fk.problem(status, message)
 
     @app.get("/api/v1/week")
     def api_week() -> dict:
@@ -221,10 +222,10 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         return {"library": library, **lists.answers(db, library)}
 
     @app.get("/api/v1/deleted")
-    def api_deleted(library: str = "", page: int = 1) -> dict:
+    def api_deleted(request: Request, library: str = "") -> dict:
         """What the runs took, largest first, a page at a time."""
         lib = library if library in LIBRARIES else ""
-        found = lists.deleted(db, lib, page, DELETED_PAGE, s.recycle_days)
+        found = lists.deleted(db, lib, fk.page_number(request), DELETED_PAGE, s.recycle_days)
         links = {name: shown["imdb_ids"](name) for name in LIBRARIES}
         rows = []
         for row in found["rows"]:
@@ -251,13 +252,16 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
                 }
             )
         return {
+            # The shape every list has: items, page, pages, per_page, total.
+            **fk.paged(rows, found["page_no"], found["count"], DELETED_PAGE),
             "library": lib,
-            "page": found["page_no"],
-            "pages": found["pages"],
-            "count": found["count"],
-            "truncated": found["page_no"] < found["pages"],
             "deleted_count": found["deleted_n"],
             "total_size": gb(found["total"]),
             "recycle_days": found["recycle_days"],
+            # The same list under the names the first phone app reads. Remove them once no
+            # installed app decodes them.
+            "pages": found["pages"],
+            "count": found["count"],
+            "truncated": found["page_no"] < found["pages"],
             "rows": rows,
         }

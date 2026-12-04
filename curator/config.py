@@ -17,6 +17,9 @@ def _env(name: str, default: str = "") -> str:
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(_env("CURATOR_DATA", "data")))
     public_url: str = field(default_factory=lambda: _env("CURATOR_PUBLIC_URL").rstrip("/"))
+    # Extra names the app answers to besides the public URL's, comma-separated: the in-cluster
+    # service name the judges post to. With neither set, any Host is answered.
+    allowed_hosts: str = field(default_factory=lambda: _env("CURATOR_ALLOWED_HOSTS"))
     timezone: str = field(default_factory=lambda: _env("CURATOR_TZ", "Europe/London"))
     # Where the app reaches the two services' APIs (in-cluster URLs on the cluster).
     radarr_url: str = field(default_factory=lambda: env_str("RADARR_URL").rstrip("/"))
