@@ -12,6 +12,7 @@ import pytest
 from curator.arr import ArrError, Refusal, TagClient, radarr
 
 KEY = "wire-key"
+PNG = "\x89PNG\r\n\x1a\n"  # an image by its first bytes, so only its weight can refuse it
 
 
 class Service(BaseHTTPRequestHandler):
@@ -26,12 +27,12 @@ class Service(BaseHTTPRequestHandler):
         elif self.path == "/api/v3/tag" and self.command == "POST":
             body, status = json.dumps({"id": 2, "label": json.loads(sent)["label"]}), 201
         elif self.path.startswith("/api/v3/mediacover/7/"):
-            body, status = "x" * (3 * 1024 * 1024), 200  # heavier than a poster may be
+            body, status = PNG + "x" * (3 * 1024 * 1024), 200  # heavier than a poster may be
         elif self.path.startswith("/api/v3/mediacover/8/"):
             body, status = "", 404
         else:
             body, status = "no", 500
-        raw = body.encode()
+        raw = body.encode("latin-1")
         self.send_response(status)
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
@@ -72,7 +73,7 @@ def test_an_error_status_is_a_refusal_with_its_number_and_no_key_in_its_text(cli
 
 
 def test_a_poster_too_heavy_is_refused_and_a_missing_one_is_none(client):
-    with pytest.raises(ArrError):
+    with pytest.raises(ArrError, match="more than this app will read"):
         client.poster(7, 250)
     assert client.poster(8, 250) is None
 

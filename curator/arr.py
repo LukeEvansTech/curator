@@ -161,7 +161,8 @@ class TagClient:
                 timeout=wait,
                 max_bytes=limit or MAX_REPLY,
                 # Asked once, as before: a page waits on this, and a press is read back anyway.
-                retry=net.Retry(attempts=1, deadline=wait),
+                # `wait` is for each step; a large library that keeps arriving gets three of it.
+                retry=net.Retry(attempts=1, deadline=wait * 3),
             )
         except net.ResponseTooLarge as exc:
             raise ArrError(f"{self.service.name} sent more than this app will read") from exc
@@ -179,7 +180,7 @@ class TagClient:
         raw = self._open(method, path, body, timeout)
         try:
             return json.loads(raw) if raw else None
-        except json.JSONDecodeError as exc:
+        except ValueError as exc:  # not JSON, or not text at all
             raise ArrError(f"{self.service.name} sent a body that is not JSON") from exc
 
     def _details(self) -> dict[str, dict]:
