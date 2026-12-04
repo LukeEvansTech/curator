@@ -315,3 +315,11 @@ def test_only_configured_hosts_are_answered(tmp_path, monkeypatch):
     assert get("curator.custom.svc.cluster.local:8080") == 200  # the judges' name for it
     assert get("evil.example") == 400  # a hostile name that resolves here
     assert get("10.0.0.7:8080", "/health") == 200  # a probe calls by pod address
+    # the judges' two calls, under the name they use: read, and turned away only for the signature
+    service = TestClient(app, base_url="http://curator.custom.svc.cluster.local:8080")
+    assert service.get("/api/v1/answers/film").status_code == 200
+    unsigned = service.post("/publish/film", content=b"{}")
+    assert unsigned.status_code != 400 or unsigned.text != "Invalid host"
+    assert unsigned.json()["ok"] is False
+    stranger = TestClient(app, base_url="http://evil.example")
+    assert stranger.post("/publish/film", content=b"{}").text == "Invalid host"
