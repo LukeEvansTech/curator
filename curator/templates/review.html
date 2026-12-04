@@ -79,7 +79,7 @@
 {% endif %}
 {% endif %}
 <section class="panel">
-  <header><h2>More to go through</h2></header>
+  {{ fkp.panel_head("More to go through") }}
   {% for name, label, n in others %}<div class="item"><div><b><a href="/review?scope={{ name }}">{{ label }}</a></b><small><span class="num">{{ n }}</span> left</small></div></div>{% endfor %}
 </section>
 <p><a class="btn" href="/">Back to This week</a></p>

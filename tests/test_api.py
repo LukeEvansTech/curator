@@ -44,9 +44,9 @@ def test_the_week_carries_the_page_headline(env):
     for lib in body["libraries"]:
         section = page.split(f'<section id="{lib["library"]}">')[1].split("</section>")[0]
         assert f'<span class="value num">{lib["going_count"]}</span>' in section
-        # The page writes the day the shared way; the phone keeps its own longer wording.
-        assert lib["next_run_day"]
-        assert f'>{pages.day(lib["next_run_at"], s.timezone)}</time>' in section
+        # The phone words the run's day exactly as the page does.
+        assert lib["next_run_day"] == pages.day(lib["next_run_at"], s.timezone) == "Sun 22 Nov 2026"
+        assert f'>{lib["next_run_day"]}</time>' in section
         assert f'{lib["going_size"]} · at most {lib["cap"]} a run' in section
         assert (
             f'<span class="label">Later</span><span class="value num">{lib["counts"]["later"]}</span>'

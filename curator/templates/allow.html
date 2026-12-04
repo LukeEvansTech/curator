@@ -45,7 +45,7 @@
 {% if not q %}
 <div class="panel">{% if counts.film or counts.tv %}{{ fkp.empty("Search for a title, then add it.", "An added title carries cleanup-keep, and no run deletes it.") }}{% else %}{{ fkp.empty("The libraries have not been read yet.", "Read them now from Ops.", "Ops", "/ops") }}{% endif %}</div>
 {% elif rows %}
-<p class="muted">{{ '{:,}'.format(total) }} title{{ '' if total == 1 else 's' }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
+<p class="muted">{{ fkp.count(total, "title", sep=true) }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
 <div class="panel">{% for r in rows %}{{ entry(r, back, true) }}{% endfor %}</div>
 {% else %}
 <div class="panel">{{ fkp.empty("Nothing in the library matches.", "Try less of the title.") }}</div>
@@ -59,18 +59,18 @@
   {{ fkp.buttons("/allow" if q or library or why else "") }}
 </form>
 {% if rows %}
-<p class="muted">{{ '{:,}'.format(total) }} title{{ '' if total == 1 else 's' }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
+<p class="muted">{{ fkp.count(total, "title", sep=true) }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
 {% set mine = rows | selectattr('mine') | list %}{% set rest = rows | rejectattr('mine') | list %}
 {% if mine %}
 <section class="panel">
-  <header><h2>Added by hand</h2><span class="muted num">{{ '{:,}'.format(by_hand) }}</span></header>
+  {{ fkp.panel_head("Added by hand", '{:,}'.format(by_hand)) }}
   <div class="pad"><p class="muted">These carry cleanup-keep, set here, on This week, or in {{ service.film }} and {{ service.tv }}. Removing it hands the title back to the cleanup, unless something else below still protects it.</p></div>
   {% for r in mine %}{{ entry(r, back, false) }}{% endfor %}
 </section>
 {% endif %}
 {% if rest %}
 <section class="panel">
-  <header><h2>Kept by the keep tag or the rating bar</h2><span class="muted num">{{ '{:,}'.format(total - by_hand) }}</span></header>
+  {{ fkp.panel_head("Kept by the keep tag or the rating bar", '{:,}'.format(total - by_hand)) }}
   <div class="pad"><p class="muted">Nothing to press here: the cleanup already leaves these alone.</p></div>
   {% for r in rest %}{{ entry(r, back, false) }}{% endfor %}
 </section>
