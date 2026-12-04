@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% block title %}One at a time · Curator{% endblock %}
+{% block title %}One at a time{% endblock %}
 {% from "_bits.html" import poster_big, facts_row, line %}
+{% import "fieldkit_page.html" as fkp %}
 {# The answer just given, and the one press that takes it back. #}
 {% macro said(last) %}
 <form class="panel" method="post" action="/review/act" aria-label="Last answer"><div class="pad"><div class="row">
@@ -16,7 +17,8 @@
 {% endmacro %}
 {% block main %}
 <p class="muted"><a href="/">This week</a> / One at a time</p>
-<p class="status"><span><i class="dot"></i>{% if total %}{{ answered }} of {{ total }} done{% if put_off %} · {{ put_off }} put off{% endif %}{% if sent %} · {{ sent }} not shown yet{% endif %} · {{ scope_name }}{% else %}{{ scope_name }}{% endif %}</span></p>
+{% set progress %}{% if total %}{{ answered }} of {{ total }} done{% if put_off %} · {{ put_off }} put off{% endif %}{% if sent %} · {{ sent }} not shown yet{% endif %} · {% endif %}{{ scope_name }}{% endset %}
+{{ fkp.status_line([("", progress)]) }}
 {% for lib in unread %}{{ line('bad', 'The live tags for ' ~ names[lib] ~ ' could not be read.', 'A title tagged elsewhere may be asked about here.') }}{% endfor %}
 
 {% if now %}
@@ -53,19 +55,19 @@
 {% if last %}{{ said(last) }}{% endif %}
 {% if not any_doc %}
 <h1>Nothing to go through yet</h1>
-<div class="panel"><div class="state"><p>No review document yet.</p><p class="muted">The next weekly run publishes one.</p></div></div>
+<div class="panel">{{ fkp.empty("No review document yet.", "The next weekly run publishes one.") }}</div>
 {% elif not total %}
 <h1>{{ scope_name }}</h1>
-<div class="panel"><div class="state"><p>This list is empty this week.</p></div></div>
+<div class="panel">{{ fkp.empty("This list is empty this week.") }}</div>
 {% else %}
 <h1>{% if answered == total %}All {{ total }} answered{% else %}{{ answered }} of {{ total }} answered{% endif %}</h1>
 <p class="muted">{{ scope_name }}</p>
 {% if sent %}{{ line('bad', sent ~ ' not shown yet.', 'The service took a tag from here and has not shown it. Reload in a minute: a title whose tag does not land is asked about again.') }}{% endif %}
 <div class="stats">
-  <div class="panel stat"><span class="label">Kept</span><span class="value num">{{ tally.keep }}</span></div>
-  <div class="panel stat"><span class="label">Marked for deletion</span><span class="value num">{{ tally.delete }}</span></div>
-  <div class="panel stat"><span class="label">Left as listed</span><span class="value num">{{ tally.pass }}</span></div>
-  <div class="panel stat"><span class="label">Put off</span><span class="value num">{{ put_off }}</span></div>
+  {{ fkp.stat("Kept", tally.keep) }}
+  {{ fkp.stat("Marked for deletion", tally.delete) }}
+  {{ fkp.stat("Left as listed", tally.pass) }}
+  {{ fkp.stat("Put off", put_off) }}
 </div>
 {% if put_off %}
 <form method="post" action="/review/again">

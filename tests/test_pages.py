@@ -212,10 +212,10 @@ def test_this_week_opens_with_a_way_to_each_library(env):
 def test_the_home_screen_icon_and_manifest_come_from_this_app(env):
     _, _, client, *_ = env
     r = client.get("/")
-    assert 'rel="manifest" href="/static/manifest.webmanifest"' in r.text
+    assert 'rel="manifest" href="/design/icons/curator.webmanifest"' in r.text
     assert 'rel="apple-touch-icon" href="/design/icons/curator.png"' in r.text
     assert "manifest-src 'self'" in r.headers["content-security-policy"]
-    manifest = client.get("/static/manifest.webmanifest").json()
+    manifest = client.get("/design/icons/curator.webmanifest").json()
     assert (manifest["display"], manifest["start_url"]) == ("standalone", "/")
     for src in [i["src"] for i in manifest["icons"]] + [
         "/design/icons/curator-favicon.svg",

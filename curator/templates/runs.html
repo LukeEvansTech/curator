@@ -1,16 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Runs · Curator{% endblock %}
-{% from "_bits.html" import library_filter, pager %}
+{% block title %}Runs{% endblock %}
+{% import "fieldkit_page.html" as fkp %}
 {% block main %}
 <h1>Runs</h1>
-{{ library_filter('/runs', library, 'Show') }}
+<form class="panel filters" method="get" action="/runs" aria-label="Filter">
+  {{ fkp.select("library", "Library", names.items(), library, "Both") }}
+  {{ fkp.buttons("/runs" if library else "") }}
+</form>
 {% if runs %}
 <div class="panel"><div class="scroll" tabindex="0" role="region" aria-label="Runs"><table class="wide-table">
   <thead><tr><th>Run</th><th>Mode</th><th class="r">Going</th><th class="r">Later</th><th class="r">Kept</th><th class="r">Need you</th><th class="r">Deleted</th><th>Judge</th></tr></thead>
   <tbody>
   {% for r in runs %}
   <tr>
-    <td><b><a href="/run/{{ r.library }}/{{ r.run_key | urlencode }}">{{ names[r.library] }} · {{ r.generated_at | when }}</a></b></td>
+    <td><b><a href="/run/{{ r.library }}/{{ r.run_key | urlencode }}">{{ names[r.library] }} · {{ fkp.when(r.generated_at) }}</a></b></td>
     <td data-label="Mode"><span class="badge">{{ 'Act' if r.mode == 'act' else 'Dry run' }}</span>{% if r.blocks != '[]' %} <span class="badge bad">Blocked</span>{% endif %}</td>
     <td class="r num" data-label="Going">{{ r.going_n }}</td>
     <td class="r num" data-label="Later">{{ r.later_n }}</td>
@@ -22,8 +25,8 @@
   {% endfor %}
   </tbody>
 </table></div></div>
-{{ pager('/runs', library, page_no, pages, count, runs_page, 'runs') }}
+{{ fkp.pager(pg, "/runs", request.query_params, "runs") }}
 {% else %}
-<div class="panel"><div class="state"><p>No run has published a document yet.</p></div></div>
+<div class="panel">{{ fkp.empty("No run has published a document yet.") }}</div>
 {% endif %}
 {% endblock %}

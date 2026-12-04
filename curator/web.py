@@ -26,7 +26,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fieldkit import api as fk_api
-from fieldkit import design, guard, metrics, net
+from fieldkit import design, guard, metrics, net, pages
 from fieldkit import runs as fk_runs
 from fieldkit import scheduler
 from fieldkit.metrics import Family
@@ -59,6 +59,13 @@ LIVE_TTL = 10.0  # seconds a read of the live tags serves a page before it is re
 ALLOW_PAGE = 300  # rows the allow list shows at once
 DELETED_PAGE = 100  # rows a page of /deleted shows
 RUNS_PAGE = 50  # runs a page of /runs shows
+TABS = [
+    ("week", "This week", "/"),
+    ("runs", "Runs", "/runs"),
+    ("allow", "Allow list", "/allow"),
+    ("deleted", "Deleted", "/deleted"),
+    ("ops", "Ops", "/ops"),
+]
 IMDB = "https://www.imdb.com"
 POSTER_SECONDS = 7 * 86400  # how long a browser keeps a poster this app holds
 NO_POSTER_SECONDS = 3600  # and how long it takes the placeholder for an answer
@@ -191,10 +198,6 @@ def create_app(
         at = moment(stamp) if isinstance(stamp, str) else None
         return at.astimezone(tz) if at else None
 
-    def when(stamp: Any) -> str:
-        at = local(stamp)
-        return f"{at:%a %-d %b %Y, %H:%M}" if at else "unknown"
-
     def day(stamp: Any) -> str:
         at = local(stamp)
         return f"{at:%A %-d %B}" if at else "the next run"
@@ -202,17 +205,6 @@ def create_app(
     def shortday(stamp: Any) -> str:
         at = local(stamp)
         return f"{at:%a %-d %b}" if at else "the next run"
-
-    def ago(stamp: Any) -> str:
-        at = moment(stamp) if isinstance(stamp, str) else None
-        if not at:
-            return "never"
-        secs = (dt.datetime.now(dt.UTC) - at).total_seconds()
-        if secs < 3600:
-            return f"{max(int(secs // 60), 0)} min ago"
-        if secs < 86400 * 2:
-            return f"{int(secs // 3600)} h ago"
-        return f"{int(secs // 86400)} days ago"
 
     def cost(tokens_in: Any, tokens_out: Any) -> str:
         if tokens_in is None and tokens_out is None:
@@ -225,14 +217,14 @@ def create_app(
 
     tpl.env.filters.update(
         gb=gb,
-        when=when,
         day=day,
         shortday=shortday,
-        ago=ago,
         fact_list=fact_list,
         imdb_fact=imdb_fact,
         total_gb=total_gb,
     )
+    pages.register(tpl.env, "curator", TABS, tz=s.timezone)
+    when = tpl.env.filters["local"]
     tpl.env.globals.update(
         version=s.version,
         names=NAMES,
@@ -240,7 +232,7 @@ def create_app(
         byline=BYLINE,
         cost=cost,
         imdb_link=imdb_link,
-        notices=lambda view: lists.notices(view, when),
+        library_notices=lambda view: lists.notices(view, when),
     )
 
     def page(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
@@ -490,7 +482,7 @@ def create_app(
         return out
 
     tpl.env.globals["card_state"] = card_state
-    shown = {**tpl.env.filters, **tpl.env.globals, "imdb_ids": imdb_ids}
+    shown = {**tpl.env.filters, **tpl.env.globals, "imdb_ids": imdb_ids, "when": when}
     api.attach(app, s, db, clients, week_view, shown, live_cache)
     # The two routes every app's phone screen reads, over the allow-list refresh ledger.
     fk_api.mount(
@@ -665,15 +657,14 @@ def create_app(
     def runs(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
         lib = library if library in LIBRARIES else ""
         count = count_rows(db, "SELECT count(*) FROM runs WHERE (? = '' OR library = ?)", lib, lib)
-        pages = max(1, -(-count // RUNS_PAGE))
-        page_no = min(max(page_no, 1), pages)
+        pg = pages.pager(page_no, RUNS_PAGE, total=count)
         rows = db.all(
             "SELECT * FROM runs WHERE (? = '' OR library = ?)"
             " ORDER BY generated_at DESC, library LIMIT ? OFFSET ?",
             lib,
             lib,
             RUNS_PAGE,
-            (page_no - 1) * RUNS_PAGE,
+            pg.offset,
         )
         return page(
             request,
@@ -681,10 +672,7 @@ def create_app(
             nav="runs",
             runs=rows,
             library=lib,
-            count=count,
-            page_no=page_no,
-            pages=pages,
-            runs_page=RUNS_PAGE,
+            pg=pg,
         )
 
     def run_row(library: str, run_key: str):
@@ -901,12 +889,13 @@ def create_app(
     @app.get("/deleted", response_class=HTMLResponse)
     def deleted(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
         lib = library if library in LIBRARIES else ""
+        found = lists.deleted(db, lib, page_no, DELETED_PAGE, s.recycle_days)
         return page(
             request,
             "deleted.html",
             nav="deleted",
-            **lists.deleted(db, lib, page_no, DELETED_PAGE, s.recycle_days),
-            deleted_page=DELETED_PAGE,
+            **found,
+            pg=pages.pager(found["page_no"], DELETED_PAGE, total=found["count"]),
             links={lib_: imdb_ids(lib_) for lib_ in LIBRARIES},
         )
 

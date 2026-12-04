@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{{ heading }} · Curator{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
 {% from "_bits.html" import poster_big, facts_row %}
+{% import "fieldkit_page.html" as fkp %}
 {% block main %}
 <h1>{{ heading }}{% if year %} <span class="muted">({{ year }})</span>{% endif %}</h1>
 <p class="muted">{{ names[library] }} · {{ service[library] }} id <span class="num">{{ item_id }}</span>{% if on_list %} · on this week's list ({{ 'kept for a year' if on_list == 'kept' else on_list | replace('_', ' ') }}){% endif %}</p>
@@ -11,8 +12,8 @@
   {% if link %}<div class="row"><a class="btn" href="{{ link }}" target="_blank" rel="noopener noreferrer">Open in {{ service[library] }}</a></div>{% endif %}
   {% if t and t.overview %}<p class="muted">{{ t.overview }}</p>{% endif %}
   <dl class="facts">
-    {% if t %}<dt>First listed</dt><dd>{{ t.first_seen | when }}</dd>
-    <dt>Last listed</dt><dd>{{ t.last_seen | when }}</dd>{% endif %}
+    {% if t %}<dt>First listed</dt><dd>{{ t.first_seen | local }}</dd>
+    <dt>Last listed</dt><dd>{{ t.last_seen | local }}</dd>{% endif %}
     {% if cat %}<dt>{{ 'Tags now' if tags_live else 'Tags as last read' }}</dt><dd>{{ cat.tags | join(', ') if cat.tags else 'none' }}</dd>
     <dt>Allow list</dt><dd>{% if why %}{% for w in why %}{{ w | replace('bar', 'rating bar') }}{{ ', ' if not loop.last }}{% endfor %}{% else %}not on it{% endif %}</dd>
     {% if cat.genres %}<dt>Genres</dt><dd>{{ cat.genres | join(', ') }}</dd>{% endif %}
@@ -27,22 +28,22 @@
   <div class="item"><div>
     <div class="row"><span class="badge {{ 'bad' if x.verdict == 'delete' else 'ok' if x.verdict == 'keep' else '' }}">{{ x.verdict | capitalize }}</span><small>{{ byline.get(x.by, x.by) }}</small></div>
     {% if x.reason %}<p>{{ x.reason }}</p>{% endif %}
-    <small>Listed under {{ x.section | replace('_', ' ') }} from {{ x.first_seen | when }}{% if x.last_seen != x.first_seen %} to {{ x.last_seen | when }}{% endif %}{% if x.proposed_at %} · proposed {{ x.proposed_at | when }}{% endif %}{% if x.due_at %} · due {{ x.due_at | when }}{% endif %}{% if x.simulated %} · dry run{% endif %}</small>
+    <small>Listed under {{ x.section | replace('_', ' ') }} from {{ x.first_seen | local }}{% if x.last_seen != x.first_seen %} to {{ x.last_seen | local }}{% endif %}{% if x.proposed_at %} · proposed {{ x.proposed_at | local }}{% endif %}{% if x.due_at %} · due {{ x.due_at | local }}{% endif %}{% if x.simulated %} · dry run{% endif %}</small>
   </div></div>
-  {% else %}<div class="state"><p>No verdict on record for this title.</p></div>{% endfor %}
+  {% else %}{{ fkp.empty("No verdict on record for this title.") }}{% endfor %}
 </section>
 
 <section class="panel">
   <header><h2>Done to it</h2><span class="muted num">{{ actions | length }}</span></header>
   {% for a in actions %}
-  <div class="item"><div><b>{{ 'Deleted' if a.kind == 'deleted' else 'Would have been deleted' }} <span class="num">{{ a.size_gb | gb }}</span></b><small>{{ a.at | when }} · run {{ a.run_key }}</small></div></div>
-  {% else %}<div class="state"><p>Nothing has been done to it.</p></div>{% endfor %}
+  <div class="item"><div><b>{{ 'Deleted' if a.kind == 'deleted' else 'Would have been deleted' }} <span class="num">{{ a.size_gb | gb }}</span></b><small>{{ a.at | local }} · run {{ a.run_key }}</small></div></div>
+  {% else %}{{ fkp.empty("Nothing has been done to it.") }}{% endfor %}
 </section>
 
 <section class="panel">
   <header><h2>Taps</h2><span class="muted num">{{ taps | length }}</span></header>
   {% for p in taps %}
-  <div class="item"><div><b>{{ 'Added' if p.added else 'Removed' }} {{ p.tag }}</b><small>{{ 'This week' if p.page == 'week' else 'Allow list' }} · {{ p.at | when }}{% if p.undone_at %} · {{ p.undo_note or 'undone' }} {{ p.undone_at | when }}{% endif %}</small></div></div>
-  {% else %}<div class="state"><p>No button has been pressed for this title.</p></div>{% endfor %}
+  <div class="item"><div><b>{{ 'Added' if p.added else 'Removed' }} {{ p.tag }}</b><small>{{ 'This week' if p.page == 'week' else 'Allow list' }} · {{ p.at | local }}{% if p.undone_at %} · {{ p.undo_note or 'undone' }} {{ p.undone_at | local }}{% endif %}</small></div></div>
+  {% else %}{{ fkp.empty("No button has been pressed for this title.") }}{% endfor %}
 </section>
 {% endblock %}
