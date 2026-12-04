@@ -26,7 +26,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fieldkit import api as fk_api
-from fieldkit import design, guard, metrics
+from fieldkit import design, guard, metrics, net
 from fieldkit import runs as fk_runs
 from fieldkit import scheduler
 from fieldkit.metrics import Family
@@ -153,6 +153,7 @@ def create_app(
 ) -> FastAPI:
     db = db or DB(s.db_path, SCHEMA)
     clients = clients or default_clients(s)
+    net.set_agent(f"curator/{s.version} (+https://github.com/LukeEvansTech/curator)")
     app = FastAPI(
         title="curator",
         docs_url=None,

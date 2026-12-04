@@ -205,7 +205,7 @@ def test_the_app_never_writes_the_keep_tag(env):
     from curator.arr import TagClient, radarr
 
     _, _, _, film, _ = env
-    c = TagClient(radarr("http://radarr.test", "k"), opener=film)
+    c = TagClient(radarr("http://radarr.test", "k"), send=film)
     with pytest.raises(ValueError):
         c.add(101, "keep")
     with pytest.raises(ValueError):

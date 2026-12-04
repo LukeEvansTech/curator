@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from curator.db import DB, SCHEMA
 from curator.document import sign
 from curator.web import create_app
 from fastapi.testclient import TestClient
+from fieldkit import net
 
 DATA = Path(__file__).parent / "data"
 KEYS = {"film": "radarr-key-0123456789abcdef", "tv": "sonarr-key-fedcba9876543210"}
@@ -76,6 +78,32 @@ class FakeArr:
         else:
             out.update(ratings=rating, statistics={"sizeOnDisk": item.get("bytes", 5e9)})
         return out
+
+    def __call__(  # pylint: disable=too-many-arguments
+        self, method, url, *, headers=None, json_body=None, timeout=30, max_bytes=0, retry=None
+    ):
+        """Stands in for fieldkit's `net.request`, and fails as it does: an error status is a
+        `StatusError`, a body over `max_bytes` a `ResponseTooLarge`, one shorter than its
+        declared length or any failure underneath a `GaveUp`. Nothing else leaves it."""
+        assert retry is not None and retry.attempts == 1  # the client asks once
+        data = json.dumps(json_body).encode() if json_body is not None else None
+        asked = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+        try:
+            with self.open(asked, timeout) as reply:
+                body = reply.read()
+                declared = str(reply.headers.get("Content-Length") or "")
+                status = reply.status
+        except urllib.error.HTTPError as exc:
+            error = net.StatusError(f"{method} radarr.test: HTTP {exc.code}")
+            error.status = exc.code
+            raise error from None
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            raise net.GaveUp(f"{method} radarr.test: {type(exc).__name__}") from None
+        if declared.isdigit() and len(body) < int(declared):
+            raise net.GaveUp(f"{method} radarr.test: IncompleteRead")
+        if len(body) > max_bytes:
+            raise net.ResponseTooLarge(f"{method} radarr.test: too large")
+        return net.Response(status, {}, body, len(body), 1, 0.0)
 
     def open(self, request, timeout=None):  # pylint: disable=unused-argument
         path = "/" + request.full_url.split("/", 3)[3]
@@ -197,8 +225,8 @@ def env(tmp_path, monkeypatch):
     )
     tv = FakeArr("seriesIds", {"keep": []}, TV_TITLES)
     clients = {
-        "film": TagClient(radarr(s.radarr_url, s.radarr_key), opener=film, sleep=lambda _: None),
-        "tv": TagClient(sonarr(s.sonarr_url, s.sonarr_key), opener=tv, sleep=lambda _: None),
+        "film": TagClient(radarr(s.radarr_url, s.radarr_key), send=film, sleep=lambda _: None),
+        "tv": TagClient(sonarr(s.sonarr_url, s.sonarr_key), send=tv, sleep=lambda _: None),
     }
     client = TestClient(create_app(s, db, clients))
     return s, db, client, film, tv
