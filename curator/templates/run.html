@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block title %}{{ names[run.library] }} run{% endblock %}
-{% from "_bits.html" import line %}
 {% import "fieldkit_page.html" as fkp %}
 {% macro group(title, pairs) %}
 <section class="panel">
@@ -10,15 +9,15 @@
 {% endmacro %}
 {% block main %}
 <p class="muted"><a href="/runs">Runs</a> / {{ names[run.library] }}</p>
-<h1>{{ names[run.library] }} run, {{ run.generated_at | local }}</h1>
+<h1>{{ names[run.library] }} run, {{ fkp.when(run.generated_at) }}</h1>
 <p class="muted">{{ run.run_id or 'No run id' }} · document version <span class="num">{{ run.version }}</span>{% if run.documents > 1 %} · published {{ run.documents }} times{% endif %}</p>
-{% if blocks %}{{ line('bad', 'Blocked, so nothing was deleted.') }}{% for b in blocks %}{{ line('warn', '', b) }}{% endfor %}{% endif %}
+{% if blocks %}{{ fkp.notices([('bad', 'Blocked, so nothing was deleted.')]) }}{% for b in blocks %}{{ fkp.notices([('warn', b)]) }}{% endfor %}{% endif %}
 <section class="panel">
   <header><h2>Run</h2></header>
   <div class="pad"><dl class="facts">
-    <dt>Mode</dt><dd><span class="badge">{{ 'Act' if run.mode == 'act' else 'Dry run' }}</span></dd>
-    <dt>Received</dt><dd>{{ run.received_at | local }}</dd>
-    <dt>Next run</dt><dd>{{ run.next_run_at | local }}</dd>
+    <dt>Mode</dt><dd>{{ fkp.badge('Act' if run.mode == 'act' else 'Dry run') }}</dd>
+    <dt>Received</dt><dd>{{ fkp.when(run.received_at) }}</dd>
+    <dt>Next run</dt><dd>{{ fkp.when(run.next_run_at) }}</dd>
     <dt>Cap</dt><dd class="num">{{ run.cap }} a run</dd>
     <dt>Going</dt><dd class="num">{{ run.going_n }} · {{ run.going_gb | gb }}</dd>
     <dt>Later</dt><dd class="num">{{ run.later_n }}</dd>
@@ -38,7 +37,7 @@
     {% if run.judge_status %}<dt>Status</dt><dd>{{ run.judge_status }}</dd>{% endif %}
     {% if run.model %}<dt>Model</dt><dd>{{ run.model }}</dd>{% endif %}
     {% if run.judge_batches is not none %}<dt>Batches</dt><dd class="num">{{ run.judge_batches }}</dd>{% endif %}
-    {% if run.judge_failed is not none %}<dt>Failed batches</dt><dd>{% if run.judge_failed %}<span class="badge bad num">{{ run.judge_failed }}</span>{% else %}<span class="num">{{ run.judge_failed }}</span>{% endif %}</dd>{% endif %}
+    {% if run.judge_failed is not none %}<dt>Failed batches</dt><dd>{% if run.judge_failed %}{{ fkp.badge(run.judge_failed, 'bad') }}{% else %}<span class="num">{{ run.judge_failed }}</span>{% endif %}</dd>{% endif %}
     {% if run.tokens_in is not none %}<dt>Tokens in</dt><dd class="num">{{ '{:,}'.format(run.tokens_in) }}</dd>{% endif %}
     {% if run.tokens_out is not none %}<dt>Tokens out</dt><dd class="num">{{ '{:,}'.format(run.tokens_out) }}</dd>{% endif %}
     {% if run.tokens_in is not none or run.tokens_out is not none %}<dt>Estimated cost</dt><dd class="num">{{ cost(run.tokens_in, run.tokens_out) }}</dd>{% endif %}

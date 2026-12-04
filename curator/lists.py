@@ -6,6 +6,8 @@ import datetime as dt
 import json
 from typing import Any, Callable
 
+from fieldkit import pages as fk_pages
+
 from . import doubt
 from .db import DB, count_rows
 from .document import moment
@@ -49,8 +51,7 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
     count = count_rows(
         db, f"SELECT count(*) FROM actions a {where}", library, library
     )  # nosec B608
-    pages = max(1, -(-count // per_page))
-    page_no = min(max(page_no, 1), pages)
+    pg = fk_pages.pager(page_no, per_page, total=count)
     rows = []
     for r in db.all(
         "SELECT a.*, c.slug FROM actions a LEFT JOIN catalogue c"  # nosec B608
@@ -59,7 +60,7 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
         library,
         library,
         per_page,
-        (page_no - 1) * per_page,
+        pg.offset,
     ):
         row = dict(r)
         at = moment(row["at"])
@@ -79,8 +80,8 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
         "total": sums["gb"] if sums else 0,
         "deleted_n": sums["n"] if sums else 0,
         "count": count,
-        "page_no": page_no,
-        "pages": pages,
+        "page_no": pg.page,
+        "pages": pg.pages,
         "recycle_days": recycle_days,
     }
 

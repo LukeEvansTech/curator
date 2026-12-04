@@ -14,7 +14,7 @@
   {% for r in runs %}
   <tr>
     <td><b><a href="/run/{{ r.library }}/{{ r.run_key | urlencode }}">{{ names[r.library] }} · {{ fkp.when(r.generated_at) }}</a></b></td>
-    <td data-label="Mode"><span class="badge">{{ 'Act' if r.mode == 'act' else 'Dry run' }}</span>{% if r.blocks != '[]' %} <span class="badge bad">Blocked</span>{% endif %}</td>
+    <td data-label="Mode">{{ fkp.badge('Act' if r.mode == 'act' else 'Dry run') }}{% if r.blocks != '[]' %} {{ fkp.badge('Blocked', 'bad') }}{% endif %}</td>
     <td class="r num" data-label="Going">{{ r.going_n }}</td>
     <td class="r num" data-label="Later">{{ r.later_n }}</td>
     <td class="r num" data-label="Kept">{{ r.kept_n }}</td>

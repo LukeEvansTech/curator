@@ -17,10 +17,10 @@
     {{ poster(a.library, a.item_id, out) }}
     <div>
       <b><a href="/title/{{ a.library }}/{{ a.item_id }}">{{ a.title }}{% if a.year %} ({{ a.year }}){% endif %}</a></b>
-      <small>{{ names[a.library] }} · {{ a.at | local }} · {{ a.size_gb | gb }} · <a href="{{ out }}" target="_blank" rel="noopener noreferrer">IMDb</a>{% if a.reason %} · {{ a.reason }}{% endif %}</small>
-      {% if a.kind != 'deleted' %}<p><span class="badge warn">Dry run</span> Nothing was deleted.</p>
-      {% elif a.in_bin %}<p><span class="badge ok">In the recycle bin</span> until {{ a.bin_until | day }}. To restore: move the files back from the recycle bin, then re-add {{ a.title }}{% if a.year %} ({{ a.year }}){% endif %} in {{ service[a.library] }} and give it cleanup-keep so the next run leaves it.</p>
-      {% else %}<p><span class="badge">Past the recycle bin</span> since {{ a.bin_until | day }}: restoring means adding it in {{ service[a.library] }} and downloading it again.</p>{% endif %}
+      <small>{{ names[a.library] }} · {{ fkp.when(a.at) }} · {{ a.size_gb | gb }} · <a href="{{ out }}" target="_blank" rel="noopener noreferrer">IMDb</a>{% if a.reason %} · {{ a.reason }}{% endif %}</small>
+      {% if a.kind != 'deleted' %}<p>{{ fkp.badge('Dry run', 'warn') }} Nothing was deleted.</p>
+      {% elif a.in_bin %}<p>{{ fkp.badge('In the recycle bin', 'ok') }} until {{ fkp.day(a.bin_until) }}. To restore: move the files back from the recycle bin, then re-add {{ a.title }}{% if a.year %} ({{ a.year }}){% endif %} in {{ service[a.library] }} and give it cleanup-keep so the next run leaves it.</p>
+      {% else %}<p>{{ fkp.badge('Past the recycle bin') }} since {{ fkp.day(a.bin_until) }}: restoring means adding it in {{ service[a.library] }} and downloading it again.</p>{% endif %}
     </div>
   </div>
   {% endfor %}

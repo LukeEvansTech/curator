@@ -170,7 +170,7 @@ def test_a_dry_run_says_so_on_every_title_it_asks_about(env):
     assert press(client, "pass", "kept").status_code == 303
     page = client.get(url("kept")).text  # on to television, whose list is a rehearsal
     assert fields(page)["library"] == "tv"
-    assert "<b>Dry run.</b> Nothing is deleted yet; the buttons still set real tags." in page
+    assert ">Dry run. Nothing is deleted yet; the buttons still set real tags.</p>" in page
 
 
 def test_decide_later_goes_to_the_end_and_comes_back(env):
@@ -231,7 +231,7 @@ def test_a_keep_the_service_never_shows_is_not_an_answer(env):
     done = client.get("/review").text
     assert "All 6 answered" not in done and "5 of 6 answered" in done
     assert (
-        "<b>1 not shown yet.</b>" in done
+        ">1 not shown yet. The service took a tag" in done
         and '<span class="label">Kept</span><span class="value num">0</span>' in done
     )
     assert 'Review <b class="num">1</b>' in client.get("/").text

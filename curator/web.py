@@ -170,7 +170,7 @@ def create_app(
         dependencies=[Depends(guard.same_origin)],
     )
     hosts = guard.allowed_hosts(s.allowed_hosts, s.public_url)
-    guard.warn_if_open(hosts)
+    guard.warn_if_open(hosts, setting="CURATOR_ALLOWED_HOSTS")
     app.add_middleware(guard.HostGuard, hosts=hosts)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     design.mount(app)
@@ -199,12 +199,9 @@ def create_app(
         return at.astimezone(tz) if at else None
 
     def day(stamp: Any) -> str:
+        """The phone's wording for a day; the pages use the shared `day` macro."""
         at = local(stamp)
         return f"{at:%A %-d %B}" if at else "the next run"
-
-    def shortday(stamp: Any) -> str:
-        at = local(stamp)
-        return f"{at:%a %-d %b}" if at else "the next run"
 
     def cost(tokens_in: Any, tokens_out: Any) -> str:
         if tokens_in is None and tokens_out is None:
@@ -217,8 +214,6 @@ def create_app(
 
     tpl.env.filters.update(
         gb=gb,
-        day=day,
-        shortday=shortday,
         fact_list=fact_list,
         imdb_fact=imdb_fact,
         total_gb=total_gb,
@@ -482,7 +477,13 @@ def create_app(
         return out
 
     tpl.env.globals["card_state"] = card_state
-    shown = {**tpl.env.filters, **tpl.env.globals, "imdb_ids": imdb_ids, "when": when}
+    shown = {
+        **tpl.env.filters,
+        **tpl.env.globals,
+        "imdb_ids": imdb_ids,
+        "when": when,
+        "day": day,
+    }
     api.attach(app, s, db, clients, week_view, shown, live_cache)
     # The two routes every app's phone screen reads, over the allow-list refresh ledger.
     fk_api.mount(
@@ -938,7 +939,7 @@ def create_app(
         last_run = db.one(
             "SELECT id FROM fk_runs WHERE finished IS NOT NULL ORDER BY id DESC LIMIT 1"
         )
-        coverage = ledger.coverage(db, last_run["id"]) if last_run else []
+        coverage = ledger.coverage(db, last_run["id"], ("title", "titles")) if last_run else []
         return page(
             request,
             "ops.html",

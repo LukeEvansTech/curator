@@ -1,17 +1,12 @@
 {# The poster links to IMDb, as the IMDb fact beside it does, so it is kept out of the tab order. #}
 {% macro poster(library, item_id, href) %}
-<a href="{{ href }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img class="thumb" src="/poster/{{ library }}/{{ item_id }}" alt="" width="40" height="40" loading="lazy" decoding="async"></a>
+<a href="{{ href }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img class="thumb" src="/poster/{{ library }}/{{ item_id }}" alt="" loading="lazy" decoding="async"></a>
 {% endmacro %}
 
 {# Size, plays and origin, then the rating, which is the link to IMDb, on one line. #}
 {% macro facts_row(item, href, title) %}
 {% set plain = item | fact_list %}{% set rating = item | imdb_fact %}
 <small>{% for kind, text in plain %}{{ text }} · {% endfor %}<a href="{{ href }}" target="_blank" rel="noopener noreferrer" aria-label="{{ title }} on IMDb{% if rating != 'IMDb' %}, {{ rating | replace('IMDb ', '') }}{% endif %}">{{ rating }}</a></small>
-{% endmacro %}
-
-{# A state line: a dot and what it says. tone is ok, warn or bad. #}
-{% macro line(tone, lead, text='') %}
-<p class="notice {{ tone }}">{% if lead %}<b>{{ lead }}</b>{% endif %}{% if text %}{{ ' ' if lead }}{{ text }}{% endif %}</p>
 {% endmacro %}
 
 {# The poster in the shared 5:7 frame, linking to IMDb. #}

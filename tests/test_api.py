@@ -1,6 +1,7 @@
 """The JSON API says what the pages say, and its one write is the pages' own press."""
 
 from conftest import HOSTILE, publish, sample
+from fieldkit import pages
 
 
 def load(client):
@@ -43,14 +44,16 @@ def test_the_week_carries_the_page_headline(env):
     for lib in body["libraries"]:
         section = page.split(f'<section id="{lib["library"]}">')[1].split("</section>")[0]
         assert f'<span class="value num">{lib["going_count"]}</span>' in section
-        assert f'on {lib["next_run_day"]}' in section
+        # The page writes the day the shared way; the phone keeps its own longer wording.
+        assert lib["next_run_day"]
+        assert f'>{pages.day(lib["next_run_at"], s.timezone)}</time>' in section
         assert f'{lib["going_size"]} · at most {lib["cap"]} a run' in section
         assert (
             f'<span class="label">Later</span><span class="value num">{lib["counts"]["later"]}</span>'
             in section
         )
         for note in lib["notices"]:
-            assert f"<b>{note['lead']}</b>" in section
+            assert f'role="{"alert" if note["tone"] == "bad" else "status"}">{note["lead"]}' in section
     film = week(client)
     assert film["rehearsal"] is False and week(client, "tv")["rehearsal"] is True
     assert any(n["lead"] == "Dry run." for n in week(client, "tv")["notices"])
