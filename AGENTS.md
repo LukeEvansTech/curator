@@ -10,7 +10,7 @@ it; this file holds what the code does not say.
   `summary`; every field in it stays optional. A `kept` entry may offer `keep` as well as
   `delete`: the judge keeps for a year, so its Keep is labelled Keep forever.
 - Layout: `document.py` (validation, pure), `ingest.py` (document into tables), `buttons.py` (the
-  only tag writes), `arr.py` (the only network code), `allow.py` (allow list), `web.py` and
+  only tag writes), `arr.py` (the only network code, sent through fieldkit's `net.request`), `allow.py` (allow list), `web.py` and
   `templates/` (pages), `db.py` (schema).
 - One at a time: `/review` asks about the first title in a list that still needs an answer
   (`review.py`; lists are `due`, `later`, `kept`). Keep and Delete instead go through

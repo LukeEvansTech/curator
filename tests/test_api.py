@@ -278,8 +278,8 @@ def test_status_and_runs_are_the_ones_every_app_has(env):
     assert status["last_run"] is None and status["running"] is False
     assert status["next_run_at"].endswith("Z")
     readers = {
-        "film": TagClient(radarr(s.radarr_url, s.radarr_key), opener=film, sleep=lambda _: None),
-        "tv": TagClient(sonarr(s.sonarr_url, s.sonarr_key), opener=tv, sleep=lambda _: None),
+        "film": TagClient(radarr(s.radarr_url, s.radarr_key), send=film, sleep=lambda _: None),
+        "tv": TagClient(sonarr(s.sonarr_url, s.sonarr_key), send=tv, sleep=lambda _: None),
     }
     assert allow.refresh_all(db, readers, "manual")
     status = client.get("/api/v1/status").json()

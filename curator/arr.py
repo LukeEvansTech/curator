@@ -8,14 +8,13 @@ so no caller can widen what this app is able to write.
 
 from __future__ import annotations
 
-import http.client
 import json
 import re
 import time
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from typing import Any
+
+from fieldkit import net
 
 TAG_KEEP = "cleanup-keep"
 TAG_DELETE = "cleanup-eligible"
@@ -27,6 +26,8 @@ IMDB_ID = re.compile(r"tt\d{5,12}")
 # The poster widths both services resize to, smallest first, and the most one may weigh.
 POSTER_WIDTHS = (250, 500)
 POSTER_LIMIT = 2 * 1024 * 1024
+# The most any other reply may weigh. A whole library with its tags is the largest read.
+MAX_REPLY = 512 * 1024 * 1024
 
 
 class ArrError(RuntimeError):
@@ -127,10 +128,10 @@ class TagClient:
     CONFIRM_READS = 5
     CONFIRM_PAUSE = 0.6
 
-    def __init__(self, service: Service, opener=None, timeout: int = 20, sleep=time.sleep):
+    def __init__(self, service: Service, send=None, timeout: int = 20, sleep=time.sleep):
         self.service = service
         self.timeout = timeout
-        self._opener = opener or urllib.request.build_opener()
+        self._request = send or net.request  # fieldkit's, or a test's stand-in for it
         self._sleep = sleep
 
     @property
@@ -146,40 +147,32 @@ class TagClient:
         accept: str = "application/json",
         limit: int = 0,
     ) -> bytes:
-        """One request; the raw body, or ArrError on any failure. `limit` reads one byte past
-        it and no further, so the caller can tell a body that is too large."""
+        """One request; the raw body, or ArrError on any failure. `limit` is the most the body
+        may weigh; the shared client also refuses one that ends before its declared length."""
         if not self.configured:
             raise ArrError(f"{self.service.name} is not configured")
-        headers = {"X-Api-Key": self.service.api_key, "Accept": accept}
-        payload = None
-        if body is not None:
-            payload = json.dumps(body).encode()
-            headers["Content-Type"] = "application/json"
-        request = urllib.request.Request(
-            f"{self.service.base_url}{path}", data=payload, headers=headers, method=method
-        )
+        wait = timeout or self.timeout
         try:
-            with self._opener.open(request, timeout=timeout or self.timeout) as response:
-                if not 200 <= response.status < 300:
-                    raise Refusal(
-                        f"{self.service.name} answered {response.status} to {method}",
-                        response.status,
-                    )
-                if not limit:
-                    return response.read()
-                # A sized read does not raise when the reply ends early, so the length the
-                # service declared is checked here: half a poster must never be kept.
-                declared = str(getattr(response, "headers", {}).get("Content-Length") or "")
-                raw = response.read(limit + 1)
-                if declared.isdigit() and len(raw) < min(int(declared), limit + 1):
-                    raise http.client.IncompleteRead(raw)
-                return raw
-        except urllib.error.HTTPError as exc:
-            exc.close()  # the error holds the response open and nothing reads its body
-            raise Refusal(f"{self.service.name} answered {exc.code} to {method}", exc.code) from exc
-        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
-            # HTTPException covers a truncated reply (IncompleteRead): an answer lost in transit
+            reply = self._request(
+                method,
+                f"{self.service.base_url}{path}",
+                headers={"X-Api-Key": self.service.api_key, "Accept": accept},
+                json_body=body,
+                timeout=wait,
+                max_bytes=limit or MAX_REPLY,
+                # Asked once, as before: a page waits on this, and a press is read back anyway.
+                retry=net.Retry(attempts=1, deadline=wait),
+            )
+        except net.ResponseTooLarge as exc:
+            raise ArrError(f"{self.service.name} sent more than this app will read") from exc
+        except net.RequestError as exc:
+            # The text of the shared client's errors is the method, host and reason only.
+            if exc.status is not None:
+                raise Refusal(
+                    f"{self.service.name} answered {exc.status} to {method}", exc.status
+                ) from exc
             raise ArrError(f"{self.service.name} could not be reached") from exc
+        return bytes(reply.body)
 
     def _send(self, method: str, path: str, body: dict | None = None, timeout: int = 0) -> Any:
         """One request; the decoded body, or ArrError on any failure."""
@@ -242,7 +235,7 @@ class TagClient:
                 return None
             raise
         kind = image_type(raw[:16])
-        if len(raw) > POSTER_LIMIT or not kind:
+        if not kind:
             raise ArrError(f"{self.service.name} sent a poster that cannot be shown")
         return raw, kind
 
