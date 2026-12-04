@@ -1,5 +1,7 @@
 """The client over the shared request code and a real socket: what the stand-in cannot show."""
 
+# pylint: disable=protected-access
+
 from __future__ import annotations
 
 import json
@@ -58,15 +60,13 @@ def test_a_read_carries_the_key_and_is_decoded(client):
 
 
 def test_a_write_sends_its_body_as_json(client):
-    client._send(
-        "POST", "/api/v3/tag", {"label": "cleanup-keep"}
-    )  # pylint: disable=protected-access
+    client._send("POST", "/api/v3/tag", {"label": "cleanup-keep"})
     assert json.loads(Service.seen[-1][3]) == {"label": "cleanup-keep"}
 
 
 def test_an_error_status_is_a_refusal_with_its_number_and_no_key_in_its_text(client):
     with pytest.raises(Refusal) as refused:
-        client._send("GET", "/api/v3/anything")  # pylint: disable=protected-access
+        client._send("GET", "/api/v3/anything")
     assert refused.value.status == 500 and KEY not in str(refused.value)
     assert len(Service.seen) == 1  # asked once: no retry
 
