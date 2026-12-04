@@ -46,9 +46,13 @@ it; this file holds what the code does not say.
   writes to the engines' state. The tags are the decision; the next plan reads them.
 - **A This week button acts only on the latest document.** Only IDs it lists, only the `actions`
   it offers for that ID, and only with a form token drawn from that document.
-- **A page's form must work in a browser, not only in the tests.** The cross-site check reads
-  `Origin` and `Sec-Fetch-Site`, which the test client does not send; a referrer policy that
-  blanks `Origin` once refused every press. Press a new form in a real browser before shipping.
+- **A page's form must work in a browser, not only in the tests.** The cross-site check
+  (fieldkit's `guard.same_origin`, on every route) reads `Origin` and `Sec-Fetch-Site`, which the
+  test client does not send; a referrer policy that blanks `Origin` once refused every press.
+  Press a new form in a real browser before shipping.
+- **Only named hosts are answered** (`guard.HostGuard`): the public URL's and those in
+  `CURATOR_ALLOWED_HOSTS`. The judges post to the in-cluster service name, so the deployment must
+  list it there or every publish is refused with 400.
 - **Undo removes only what this app added.** A tap is recorded after the service confirms the tag
   (read back, since the editor endpoint acknowledges before acting). A tag already set elsewhere
   is left alone and never becomes undoable.

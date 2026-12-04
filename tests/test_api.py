@@ -203,20 +203,22 @@ def test_a_press_is_refused_as_the_page_refuses_it(env):
     _, _, client, film, _ = env
     load(client)
     bad = act(client, 101, "keep", token="not-the-token")
-    assert bad.status_code in (400, 403, 409) and bad.json()["ok"] is False and bad.json()["error"]
-    assert act(client, 999, "keep").json()["ok"] is False  # not on the list
-    assert act(client, 105, "keep").json()["ok"] is False  # the list offers no Keep for it
+    assert (
+        bad.status_code in (400, 403, 409) and set(bad.json()) == {"error"} and bad.json()["error"]
+    )
+    assert "error" in act(client, 999, "keep").json()  # not on the list
+    assert "error" in act(client, 105, "keep").json()  # the list offers no Keep for it
     assert act(client, 101, "keep", library="music", token="x").status_code == 400
     assert act(client, 101, "burn").status_code == 400
     assert client.post("/api/v1/act", json={"library": "film", "id": "101"}).status_code == 400
     assert client.post("/api/v1/act", json={"library": "film", "id": True}).status_code == 400
     big = client.post("/api/v1/act", content=b" " * 5000 + b"{}")
-    assert big.status_code == 413 and big.json()["ok"] is False
+    assert big.status_code == 413 and "error" in big.json()
     lone = b'{"library": "film", "id": 101, "action": "keep", "token": "\\ud800"}'
     assert client.post("/api/v1/act", content=lone).status_code == 400  # not text a token can be
     for body in (b"", b"{not json", b"[1, 2]", b'"keep"'):
         r = client.post("/api/v1/act", content=body, headers={"content-type": "application/json"})
-        assert r.status_code == 400 and r.json()["ok"] is False, body
+        assert r.status_code == 400 and "error" in r.json(), body
     assert film.writes() == []
     # a page on another site cannot press through a browser
     token = week(client)["token"]
@@ -254,3 +256,61 @@ def test_hostile_text_travels_as_data(env):
     assert r.headers["x-content-type-options"] == "nosniff"
     first = week(client)["going"][0]
     assert first["title"] == HOSTILE.strip() and first["reason"] == HOSTILE.strip()
+
+
+def test_the_deleted_list_has_the_shape_every_list_has(env):
+    _, _, client, *_ = env
+    load(client)
+    body = client.get("/api/v1/deleted").json()
+    assert {"items", "page", "pages", "per_page", "total"} <= set(body)
+    assert body["items"] == body["rows"] and body["total"] == body["count"]
+    bad = client.get("/api/v1/deleted?page=two")
+    assert bad.status_code == 400 and set(bad.json()) == {"error"}
+
+
+def test_status_and_runs_are_the_ones_every_app_has(env):
+    from curator import allow
+    from curator.arr import TagClient, radarr, sonarr
+
+    s, db, client, film, tv = env
+    status = client.get("/api/v1/status").json()
+    assert status["name"] == "curator" and status["version"] == s.version
+    assert status["last_run"] is None and status["running"] is False
+    assert status["next_run_at"].endswith("Z")
+    readers = {
+        "film": TagClient(radarr(s.radarr_url, s.radarr_key), opener=film, sleep=lambda _: None),
+        "tv": TagClient(sonarr(s.sonarr_url, s.sonarr_key), opener=tv, sleep=lambda _: None),
+    }
+    assert allow.refresh_all(db, readers, "manual")
+    status = client.get("/api/v1/status").json()
+    assert status["last_run"]["status"] == "success" and status["last_success_at"]
+    runs = client.get("/api/v1/runs").json()
+    assert runs["total"] == 1 and runs["items"][0]["trigger"] == "manual"
+    assert {source["name"] for source in runs["items"][0]["sources"]} == {"film", "tv"}
+
+
+def test_an_unknown_api_path_answers_in_the_api_error_shape(env):
+    _, _, client, *_ = env
+    missing = client.get("/api/v1/nothing")
+    assert missing.status_code == 404 and set(missing.json()) == {"error"}
+    assert "error" not in client.get("/nothing").text  # a page's 404 is the page's own
+
+
+def test_only_configured_hosts_are_answered(env, monkeypatch):
+    from curator import config
+    from curator.db import DB, SCHEMA
+    from curator.web import create_app
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("CURATOR_PUBLIC_URL", "https://curator.example")
+    monkeypatch.setenv("CURATOR_ALLOWED_HOSTS", "curator.custom.svc.cluster.local")
+    s = config.load()
+    app = create_app(s, DB(s.db_path, SCHEMA), {})
+
+    def get(host: str, path: str = "/api/v1/status") -> int:
+        return TestClient(app, base_url=f"http://{host}").get(path).status_code
+
+    assert get("curator.example") == 200  # the public name
+    assert get("curator.custom.svc.cluster.local:8080") == 200  # the judges' name for it
+    assert get("evil.example") == 400  # a hostile name that resolves here
+    assert get("10.0.0.7:8080", "/health") == 200  # a probe calls by pod address

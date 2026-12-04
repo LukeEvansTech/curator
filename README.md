@@ -49,13 +49,19 @@ login, as on the pages. `GLOSSARY.md` defines the words used.
 | `GET /api/v1/week`                    | `/`        | Per library: headline, notices, `token`, and the Going, Needs you, Later lists  |
 | `GET /api/v1/review?scope=due`        | `/review`  | One list in the order it is asked, its tally, and what each other list has left |
 | `POST /api/v1/act`                    | `/review`  | One press; answers with the title's library as it now stands                    |
-| `GET /api/v1/deleted?library=&page=1` | `/deleted` | A page of 100, largest first, the totals, and `truncated` when more remain      |
+| `GET /api/v1/deleted?library=&page=1` | `/deleted` | A page of 100, largest first, with the totals                                   |
 | `GET /api/v1/answers/film`            | none       | Titles kept against a deletion proposal and titles let go, for the judge        |
+| `GET /api/v1/status`                  | `/ops`     | The app, its version, and how the allow-list refresh is going                   |
+| `GET /api/v1/runs?page=1`             | `/ops`     | The allow-list refreshes, newest first                                          |
+
+Status, runs, errors and lists have the shapes fieldkit's `api` module gives every app: an error is
+`{"error": "..."}`, and a list is `items`, `page`, `pages`, `per_page` and `total`. The deleted list
+also carries `rows`, `count` and `truncated`, the names the first phone app reads.
 
 A press is JSON: `{"library": "film", "id": 101, "action": "keep", "token": "<that library's token>"}`.
 `action` is one a title's `buttons` offers: `keep`, `delete`, `undo`, `pass`, `later` or `unmark`.
-A refusal answers `{"ok": false, "error": "..."}` with the status the page would give. A press a browser
-sends from another site's page never reaches the API: it is refused with 403 in plain text. Paths in a
+A refusal answers `{"error": "..."}` with the status the page would give. A press a browser
+sends from another site's page never reaches the API: it is refused with 403. Paths in a
 reply (`poster`, `page`) are relative to the server.
 
 ## Run it
@@ -86,7 +92,8 @@ Docker: `docker build -t curator .` then
 | `SONARR_API_KEY`             | none            | Sonarr API key; also the key `tv` documents are signed with.          |
 | `RADARR_LINK_URL`            | none            | Radarr web UI base URL for "Open in Radarr" links. Empty: no link.    |
 | `SONARR_LINK_URL`            | none            | Sonarr web UI base URL for "Open in Sonarr" links. Empty: no link.    |
-| `CURATOR_PUBLIC_URL`         | none            | Base URL of the pages.                                                |
+| `CURATOR_PUBLIC_URL`         | none            | Base URL of the pages. Its host is one the app answers to.            |
+| `CURATOR_ALLOWED_HOSTS`      | none            | Other hosts it answers to, comma-separated. Neither set: any host.    |
 | `CURATOR_TZ`                 | `Europe/London` | Timezone for dates on the pages and the refresh cron.                 |
 | `CURATOR_ALLOW_SCHEDULE`     | `23 */6 * * *`  | Cron for reading the allow list from the services.                    |
 | `CURATOR_RECYCLE_DAYS`       | `14`            | Days a deleted file stays in the services' recycle bin.               |
