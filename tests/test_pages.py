@@ -43,7 +43,8 @@ def test_this_week_shows_every_section(env):
     _, _, client, *_ = env
     load(client)
     page = client.get("/").text
-    assert "Going on Sunday 22 November" in page and "Would go on Sunday 22 November" in page
+    day = 'on <time class="when" datetime="2026-11-22">Sun 22 Nov 2026</time>'
+    assert f"Going</span> {day}" in page and f"Would go</span> {day}" in page
     assert "Mega Gator vs. Lava Bear" in page and "Judge</span> Straight-to-video" in page
     assert "You</span> Marked for deletion by a person." in page
     assert "requested by housemate" in page

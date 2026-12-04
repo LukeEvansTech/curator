@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}One at a time{% endblock %}
-{% from "_bits.html" import poster_big, facts_row, line %}
+{% from "_bits.html" import poster_big, facts_row %}
 {% import "fieldkit_page.html" as fkp %}
 {# The answer just given, and the one press that takes it back. #}
 {% macro said(last) %}
 <form class="panel" method="post" action="/review/act" aria-label="Last answer"><div class="pad"><div class="row">
-  <span class="badge{{ ' ok' if last.tone == 'kept' else ' bad' if last.tone == 'gone' else '' }}">{{ last.text }}</span> <span>{{ last.item.title }}</span>
+  {{ fkp.badge(last.text, 'ok' if last.tone == 'kept' else 'bad' if last.tone == 'gone' else '') }} <span>{{ last.item.title }}</span>
   {% if last.undo %}
   <input type="hidden" name="library" value="{{ last.library }}">
   <input type="hidden" name="id" value="{{ last.item.id }}">
@@ -19,11 +19,11 @@
 <p class="muted"><a href="/">This week</a> / One at a time</p>
 {% set progress %}{% if total %}{{ answered }} of {{ total }} done{% if put_off %} · {{ put_off }} put off{% endif %}{% if sent %} · {{ sent }} not shown yet{% endif %} · {% endif %}{{ scope_name }}{% endset %}
 {{ fkp.status_line([("", progress)]) }}
-{% for lib in unread %}{{ line('bad', 'The live tags for ' ~ names[lib] ~ ' could not be read.', 'A title tagged elsewhere may be asked about here.') }}{% endfor %}
+{% for lib in unread %}{{ fkp.notices([('bad', 'The live tags for ' ~ names[lib] ~ ' could not be read. A title tagged elsewhere may be asked about here.')]) }}{% endfor %}
 
 {% if now %}
 {% set item = now.item %}{% set v = now.view %}
-{% if v.doc.mode != 'act' %}{{ line('warn', 'Dry run.', 'Nothing is deleted yet; the buttons still set real tags.') }}{% endif %}
+{% if v.doc.mode != 'act' %}{{ fkp.notices([('warn', 'Dry run. Nothing is deleted yet; the buttons still set real tags.')]) }}{% endif %}
 {% if last %}{{ said(last) }}{% endif %}
 <h1><a href="/title/{{ now.library }}/{{ item.id }}">{{ item.title }}</a>{% if item.year %} <span class="muted">({{ item.year }})</span>{% endif %}</h1>
 <section class="panel pad"><div class="side">
@@ -33,7 +33,8 @@
   {% if now.guess %}<p class="muted">{{ now.guess }}</p>{% endif %}
   <dl class="facts">
     <dt>Library</dt><dd>{{ names[now.library] }}</dd>
-    <dt>List</dt><dd><span class="badge{{ ' bad' if now.section == 'going' and v.doc.mode == 'act' else ' warn' if now.section in ('going', 'needs_you') else '' }}">{% if now.section == 'going' %}{{ 'Going' if v.doc.mode == 'act' else 'Would go' }} {{ v.doc.next_run_at | shortday }}{% elif now.section == 'kept' %}Kept for a year{% elif now.section == 'later' %}Later{% else %}Needs you{% endif %}</span></dd>
+    {% set listed %}{% if now.section == 'going' %}{{ 'Going' if v.doc.mode == 'act' else 'Would go' }} {% if v.doc.next_run_at %}{{ fkp.day(v.doc.next_run_at) }}{% else %}the next run{% endif %}{% elif now.section == 'kept' %}Kept for a year{% elif now.section == 'later' %}Later{% else %}Needs you{% endif %}{% endset %}
+    <dt>List</dt><dd>{{ fkp.badge(listed, 'bad' if now.section == 'going' and v.doc.mode == 'act' else 'warn' if now.section in ('going', 'needs_you') else '') }}</dd>
     {% if item.reason %}<dt>{{ byline.get(item.by) or 'Reason' }}</dt><dd>{{ item.reason }}</dd>{% endif %}
   </dl>
   {% if item.overview %}<p class="muted">{{ item.overview }}</p>{% endif %}
@@ -62,7 +63,7 @@
 {% else %}
 <h1>{% if answered == total %}All {{ total }} answered{% else %}{{ answered }} of {{ total }} answered{% endif %}</h1>
 <p class="muted">{{ scope_name }}</p>
-{% if sent %}{{ line('bad', sent ~ ' not shown yet.', 'The service took a tag from here and has not shown it. Reload in a minute: a title whose tag does not land is asked about again.') }}{% endif %}
+{% if sent %}{{ fkp.notices([('bad', sent ~ ' not shown yet. The service took a tag from here and has not shown it. Reload in a minute: a title whose tag does not land is asked about again.')]) }}{% endif %}
 <div class="stats">
   {{ fkp.stat("Kept", tally.keep) }}
   {{ fkp.stat("Marked for deletion", tally.delete) }}

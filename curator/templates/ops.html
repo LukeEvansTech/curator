@@ -5,15 +5,15 @@
 <h1>Ops</h1>
 {% for l in libs %}
 <section class="panel">
-  <header><h2>{{ names[l.library] }}</h2><span class="muted"><span class="num">{{ l.count }}</span> document{{ '' if l.count == 1 else 's' }}</span></header>
+  <header><h2>{{ names[l.library] }}</h2><span class="muted num">{{ fkp.count(l.count, "document") }}</span></header>
   <div class="pad"><dl class="facts">
-    <dt>Last document</dt><dd>{% if l.last %}{{ l.last.received_at | ago }}{% if l.last.run_key %} · <a href="/run/{{ l.library }}/{{ l.last.run_key | urlencode }}">run</a>{% endif %}{% else %}<span class="badge bad">None yet</span>{% endif %}</dd>
-    {% if l.last %}<dt>Generated</dt><dd>{{ l.last.generated_at | local }}</dd>
+    <dt>Last document</dt><dd>{% if l.last %}{{ fkp.when(l.last.received_at, true) }}{% if l.last.run_key %} · <a href="/run/{{ l.library }}/{{ l.last.run_key | urlencode }}">run</a>{% endif %}{% else %}{{ fkp.badge('None yet', 'bad') }}{% endif %}</dd>
+    {% if l.last %}<dt>Generated</dt><dd>{{ fkp.when(l.last.generated_at) }}</dd>
     <dt>Version · size</dt><dd class="num">v{{ l.last.version }} · {{ '{:,}'.format(l.last.size) }} bytes</dd>{% endif %}
-    <dt>Signing key</dt><dd>{% if l.key %}<span class="badge ok">Set</span>{% else %}<span class="badge bad">Missing</span> publishes are refused{% endif %}</dd>
-    <dt>Tags in {{ service[l.library] }} now</dt><dd>{% if l.live is not none %}cleanup-keep <span class="num">{{ l.live['cleanup-keep'] }}</span> · cleanup-eligible <span class="num">{{ l.live['cleanup-eligible'] }}</span>{% else %}<span class="badge bad">{{ l.error }}</span>{% endif %}</dd>
+    <dt>Signing key</dt><dd>{% if l.key %}{{ fkp.badge('Set', 'ok') }}{% else %}{{ fkp.badge('Missing', 'bad') }} publishes are refused{% endif %}</dd>
+    <dt>Tags in {{ service[l.library] }} now</dt><dd>{% if l.live is not none %}cleanup-keep <span class="num">{{ l.live['cleanup-keep'] }}</span> · cleanup-eligible <span class="num">{{ l.live['cleanup-eligible'] }}</span>{% else %}{{ fkp.badge(l.error, 'bad') }}{% endif %}</dd>
     <dt>Tags as last read</dt><dd>{% if l.held %}{% for k, n in l.held.items() %}{{ k }} <span class="num">{{ n }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% else %}none{% endif %}</dd>
-    <dt>Allow list read</dt><dd>{% if l.refresh %}{{ l.refresh.at | ago }}: {% if l.refresh.ok %}{{ l.refresh.message }}{% else %}<span class="badge bad">{{ l.refresh.message }}</span>{% endif %}{% else %}never{% endif %}</dd>
+    <dt>Allow list read</dt><dd>{% if l.refresh %}{{ fkp.when(l.refresh.at, true) }}: {% if l.refresh.ok %}{{ l.refresh.message }}{% else %}{{ fkp.badge(l.refresh.message, 'bad') }}{% endif %}{% else %}never{% endif %}</dd>
   </dl></div>
 </section>
 {% endfor %}
@@ -23,7 +23,7 @@
 
 <section class="panel">
   <header><h2>Refused publishes</h2><span class="muted num">{{ rejects | length }}</span></header>
-  {% for r in rejects %}<div class="item"><div><b><span class="num">{{ r.status }}</span> · {{ r.library }}</b><small>{{ r.at | local }} · {{ r.reason }} · <span class="num">{{ '{:,}'.format(r.size) }}</span> bytes</small></div></div>
+  {% for r in rejects %}<div class="item"><div><b><span class="num">{{ r.status }}</span> · {{ r.library }}</b><small>{{ fkp.when(r.at) }} · {{ r.reason }} · <span class="num">{{ '{:,}'.format(r.size) }}</span> bytes</small></div></div>
   {% else %}{{ fkp.empty("No publish has been refused.") }}{% endfor %}
 </section>
 {% endblock %}

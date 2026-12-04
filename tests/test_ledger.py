@@ -49,7 +49,7 @@ def test_ops_shows_what_the_last_read_covered(env):
     client.post("/allow/refresh")
     text = client.get("/ops").text
     assert "film: FAILED (Radarr could not be reached" in text
-    assert "tv: ok, 2 listings" in text
+    assert "tv: ok, 2 titles" in text
 
 
 def test_a_read_in_progress_turns_the_button_away_and_records_nothing(env):
