@@ -53,7 +53,8 @@ def test_the_week_carries_the_page_headline(env):
             in section
         )
         for note in lib["notices"]:
-            assert f'role="{"alert" if note["tone"] == "bad" else "status"}">{note["lead"]}' in section
+            role = "alert" if note["tone"] == "bad" else "status"
+            assert f'role="{role}">{note["lead"]}' in section
     film = week(client)
     assert film["rehearsal"] is False and week(client, "tv")["rehearsal"] is True
     assert any(n["lead"] == "Dry run." for n in week(client, "tv")["notices"])
