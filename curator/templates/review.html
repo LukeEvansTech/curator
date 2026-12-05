@@ -16,7 +16,7 @@
 </div></div></form>
 {% endmacro %}
 {% block main %}
-<p class="muted"><a href="/">This week</a> / One at a time</p>
+{{ fkp.crumbs([("This week", "/")]) }}
 {% set progress %}{% if total %}{{ answered }} of {{ total }} done{% if put_off %} · {{ put_off }} put off{% endif %}{% if sent %} · {{ sent }} not shown yet{% endif %} · {% endif %}{{ scope_name }}{% endset %}
 {{ fkp.status_line([("", progress)]) }}
 {% for lib in unread %}{{ fkp.notices([('bad', 'The live tags for ' ~ names[lib] ~ ' could not be read. A title tagged elsewhere may be asked about here.')]) }}{% endfor %}
@@ -25,7 +25,8 @@
 {% set item = now.item %}{% set v = now.view %}
 {% if v.doc.mode != 'act' %}{{ fkp.notices([('warn', 'Dry run. Nothing is deleted yet; the buttons still set real tags.')]) }}{% endif %}
 {% if last %}{{ said(last) }}{% endif %}
-<h1><a href="/title/{{ now.library }}/{{ item.id }}">{{ item.title }}</a>{% if item.year %} <span class="muted">({{ item.year }})</span>{% endif %}</h1>
+{% set head %}<a href="/title/{{ now.library }}/{{ item.id }}">{{ item.title }}</a>{% if item.year %} <span class="muted">({{ item.year }})</span>{% endif %}{% endset %}
+{{ fkp.page_head(head, level=1) }}
 <section class="panel pad"><div class="side">
   {{ poster_big(now.library, item.id, now.out) }}
   <div class="stack">
@@ -55,14 +56,13 @@
 {% else %}
 {% if last %}{{ said(last) }}{% endif %}
 {% if not any_doc %}
-<h1>Nothing to go through yet</h1>
+{{ fkp.page_head("Nothing to go through yet", level=1) }}
 <div class="panel">{{ fkp.empty("No review document yet.", "The next weekly run publishes one.") }}</div>
 {% elif not total %}
-<h1>{{ scope_name }}</h1>
+{{ fkp.page_head(scope_name, level=1) }}
 <div class="panel">{{ fkp.empty("This list is empty this week.") }}</div>
 {% else %}
-<h1>{% if answered == total %}All {{ total }} answered{% else %}{{ answered }} of {{ total }} answered{% endif %}</h1>
-<p class="muted">{{ scope_name }}</p>
+{{ fkp.page_head(("All " ~ total if answered == total else answered ~ " of " ~ total) ~ " answered", level=1, sub=scope_name) }}
 {% if sent %}{{ fkp.notices([('bad', sent ~ ' not shown yet. The service took a tag from here and has not shown it. Reload in a minute: a title whose tag does not land is asked about again.')]) }}{% endif %}
 <div class="stats">
   {{ fkp.stat("Kept", tally.keep) }}

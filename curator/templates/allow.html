@@ -28,9 +28,9 @@
 </div>
 {% endmacro %}
 {% block main %}
-<h1>Allow list</h1>
-<p class="muted">Every title the cleanup will not touch, as {{ service.film }} and {{ service.tv }} hold it.
-{% for k, r in refreshed.items() %}{{ names[k] }} read {% if r.at %}{{ fkp.when(r.at, true) }}{% else %}never{% endif %}{% if r and not r.ok %} ({{ fkp.badge('failed: ' ~ r.message, 'bad') }}){% endif %}{{ '; ' if not loop.last else '.' }}{% endfor %}</p>
+{% set sub %}Every title the cleanup will not touch, as {{ service.film }} and {{ service.tv }} hold it.
+{% for k, r in refreshed.items() %}{{ names[k] }} read {% if r.at %}{{ fkp.when(r.at, true) }}{% else %}never{% endif %}{% if r and not r.ok %} ({{ fkp.badge('failed: ' ~ r.message, 'bad') }}){% endif %}{{ '; ' if not loop.last else '.' }}{% endfor %}{% endset %}
+{{ fkp.page_head("Allow list", level=1, sub=sub) }}
 {% for k in unread %}{{ fkp.notices([('bad', service[k] ~ ' could not be read just now. ' ~ names[k] ~ ' show their tags as of the last full read, which may be out of date.')]) }}{% endfor %}
 {{ fkp.filter_links("/allow", {}, "show", [("all", "Add a title")], "all" if adding else "", "On the list") }}
 {% set back = '/allow?' ~ ({'q': q, 'library': library, 'why': why, 'show': 'all' if adding else ''} | urlencode) %}
@@ -63,15 +63,14 @@
 {% set mine = rows | selectattr('mine') | list %}{% set rest = rows | rejectattr('mine') | list %}
 {% if mine %}
 <section class="panel">
-  {{ fkp.panel_head("Added by hand", '{:,}'.format(by_hand)) }}
-  <div class="pad"><p class="muted">These carry cleanup-keep, set here, on This week, or in {{ service.film }} and {{ service.tv }}. Removing it hands the title back to the cleanup, unless something else below still protects it.</p></div>
+  {% set lead %}These carry cleanup-keep, set here, on This week, or in {{ service.film }} and {{ service.tv }}. Removing it hands the title back to the cleanup, unless something else below still protects it.{% endset %}
+  {{ fkp.panel_head("Added by hand", by_hand, sep=true, lead=lead) }}
   {% for r in mine %}{{ entry(r, back, false) }}{% endfor %}
 </section>
 {% endif %}
 {% if rest %}
 <section class="panel">
-  {{ fkp.panel_head("Kept by the keep tag or the rating bar", '{:,}'.format(total - by_hand)) }}
-  <div class="pad"><p class="muted">Nothing to press here: the cleanup already leaves these alone.</p></div>
+  {{ fkp.panel_head("Kept by the keep tag or the rating bar", total - by_hand, sep=true, lead="Nothing to press here: the cleanup already leaves these alone.") }}
   {% for r in rest %}{{ entry(r, back, false) }}{% endfor %}
 </section>
 {% endif %}

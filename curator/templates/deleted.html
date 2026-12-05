@@ -3,8 +3,8 @@
 {% from "_bits.html" import poster %}
 {% import "fieldkit_page.html" as fkp %}
 {% block main %}
-<h1>Deleted</h1>
-<p class="muted">What went and when, largest first. {{ deleted_n }} deleted in all, {{ total | gb }}. A deleted file stays in the {{ service.film }} or {{ service.tv }} recycle bin for {{ recycle_days }} days.</p>
+{% set sub %}What went and when, largest first. {{ deleted_n }} deleted in all, {{ total | gb }}. A deleted file stays in the {{ service.film }} or {{ service.tv }} recycle bin for {{ recycle_days }} days.{% endset %}
+{{ fkp.page_head("Deleted", level=1, sub=sub) }}
 <form class="panel filters" method="get" action="/deleted" aria-label="Filter">
   {{ fkp.select("library", "Library", names.items(), library, "Both") }}
   {{ fkp.buttons("/deleted" if library else "") }}

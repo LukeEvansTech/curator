@@ -3,8 +3,9 @@
 {% from "_bits.html" import poster_big, facts_row %}
 {% import "fieldkit_page.html" as fkp %}
 {% block main %}
-<h1>{{ heading }}{% if year %} <span class="muted">({{ year }})</span>{% endif %}</h1>
-<p class="muted">{{ names[library] }} · {{ service[library] }} id <span class="num">{{ item_id }}</span>{% if on_list %} · on this week's list ({{ 'kept for a year' if on_list == 'kept' else on_list | replace('_', ' ') }}){% endif %}</p>
+{% set head %}{{ heading }}{% if year %} <span class="muted">({{ year }})</span>{% endif %}{% endset %}
+{% set sub %}{{ names[library] }} · {{ service[library] }} id <span class="num">{{ item_id }}</span>{% if on_list %} · on this week's list ({{ 'kept for a year' if on_list == 'kept' else on_list | replace('_', ' ') }}){% endif %}{% endset %}
+{{ fkp.page_head(head, level=1, sub=sub) }}
 <section class="panel pad"><div class="side">
   {{ poster_big(library, item_id, out) }}
   <div class="stack">

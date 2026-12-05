@@ -2,7 +2,7 @@
 {% block title %}Ops{% endblock %}
 {% import "fieldkit_page.html" as fkp %}
 {% block main %}
-<h1>Ops</h1>
+{{ fkp.page_head("Ops", level=1) }}
 {% for l in libs %}
 <section class="panel">
   {{ fkp.panel_head(names[l.library], l.count, "document") }}

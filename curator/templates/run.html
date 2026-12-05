@@ -8,9 +8,9 @@
 </section>
 {% endmacro %}
 {% block main %}
-<p class="muted"><a href="/runs">Runs</a> / {{ names[run.library] }}</p>
-<h1>{{ names[run.library] }} run, {{ fkp.when(run.generated_at) }}</h1>
-<p class="muted">{{ run.run_id or 'No run id' }} · document version <span class="num">{{ run.version }}</span>{% if run.documents > 1 %} · published {{ run.documents }} times{% endif %}</p>
+{% set heading %}{{ names[run.library] }} run, {{ fkp.when(run.generated_at) }}{% endset %}
+{% set sub %}{{ run.run_id or 'No run id' }} · document version <span class="num">{{ run.version }}</span>{% if run.documents > 1 %} · published {{ run.documents }} times{% endif %}{% endset %}
+{{ fkp.page_head(heading, level=1, sub=sub, crumbs=[("Runs", "/runs")]) }}
 {% if blocks %}{{ fkp.notices([('bad', 'Blocked, so nothing was deleted.')]) }}{% for b in blocks %}{{ fkp.notices([('warn', b)]) }}{% endfor %}{% endif %}
 <section class="panel">
   {{ fkp.panel_head("Run") }}
@@ -38,8 +38,8 @@
     {% if run.model %}<dt>Model</dt><dd>{{ run.model }}</dd>{% endif %}
     {% if run.judge_batches is not none %}<dt>Batches</dt><dd class="num">{{ run.judge_batches }}</dd>{% endif %}
     {% if run.judge_failed is not none %}<dt>Failed batches</dt><dd>{% if run.judge_failed %}{{ fkp.badge(run.judge_failed, 'bad') }}{% else %}<span class="num">{{ run.judge_failed }}</span>{% endif %}</dd>{% endif %}
-    {% if run.tokens_in is not none %}<dt>Tokens in</dt><dd class="num">{{ '{:,}'.format(run.tokens_in) }}</dd>{% endif %}
-    {% if run.tokens_out is not none %}<dt>Tokens out</dt><dd class="num">{{ '{:,}'.format(run.tokens_out) }}</dd>{% endif %}
+    {% if run.tokens_in is not none %}<dt>Tokens in</dt><dd class="num">{{ fkp.count(run.tokens_in, sep=true) }}</dd>{% endif %}
+    {% if run.tokens_out is not none %}<dt>Tokens out</dt><dd class="num">{{ fkp.count(run.tokens_out, sep=true) }}</dd>{% endif %}
     {% if run.tokens_in is not none or run.tokens_out is not none %}<dt>Estimated cost</dt><dd class="num">{{ cost(run.tokens_in, run.tokens_out) }}</dd>{% endif %}
     {% for k, v in judge.items() %}<dt>{{ k | replace('_', ' ') }}</dt><dd>{{ v }}</dd>{% endfor %}
   </dl></div>
