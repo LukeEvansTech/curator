@@ -19,6 +19,7 @@ def test_runs_is_the_shared_page_over_the_allow_list_reads(env):
     assert '<a href="/runs/engines">Engine runs</a>' in page
     assert 'action="/runs/now"' in page and ">Run now</button>" in page
     assert "Next run " in page  # the allow-list schedule, worded
+    assert client.get("/api/v1/runs").json()["items"][0]["summary"] == "8 titles read."
     engines = client.get("/runs/engines").text
     assert "Engine runs</h1>" in engines and "run-" in engines
 

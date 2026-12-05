@@ -495,6 +495,7 @@ def create_app(
         db=db,
         ledger=ledger,
         next_run=lambda: scheduler.next_time(s.allow_schedule, s.timezone),
+        items=("title", "titles"),  # as the Runs page words them
     )
     # A browser asking for a missing page gets the shared not-found page, still a 404.
     pages.errors(app, tpl, version=s.version)
