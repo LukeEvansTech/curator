@@ -676,10 +676,10 @@ def create_app(
 
     def run_row(library: str, run_key: str):
         if library not in LIBRARIES:
-            raise HTTPException(404, "There is no such run.")
+            raise pages.not_found("Run not found", "Open Runs", "/runs")
         row = db.one("SELECT * FROM runs WHERE library = ? AND run_key = ?", library, run_key[:200])
         if not row:
-            raise HTTPException(404, "There is no such run.")
+            raise pages.not_found("Run not found", "Open Runs", "/runs")
         return row
 
     @app.get("/run/{library}/{run_key}", response_class=HTMLResponse)
@@ -723,11 +723,11 @@ def create_app(
     @app.get("/title/{library}/{item_id}", response_class=HTMLResponse)
     def title_page(request: Request, library: str, item_id: int):
         if library not in LIBRARIES:
-            raise HTTPException(404, "There is no such title.")
+            raise pages.not_found("Title not found", "Open This week", "/")
         t = db.one("SELECT * FROM titles WHERE library = ? AND id = ?", library, item_id)
         c = db.one("SELECT * FROM catalogue WHERE library = ? AND id = ?", library, item_id)
         if not t and not c:
-            raise HTTPException(404, "There is no such title.")
+            raise pages.not_found("Title not found", "Open This week", "/")
         now_tags = live_or_none(library) if c else None
         cat = overlay(allow.decode(c), now_tags) if c else None
         latest = latest_doc(db, library)
