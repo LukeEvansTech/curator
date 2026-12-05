@@ -51,21 +51,21 @@
   {% if doc.later or doc.kept or doc.deleted %}
   <section class="panel">
     {% if doc.later %}
-    <details class="fold"><summary><b>Later</b>&nbsp;<span class="num">{{ doc.later | length }}</span></summary>
-      <div class="body stack"><p class="muted">Not yet due, or held back by the cap. A later run takes them, largest first. <a href="/review?scope=later">Go through them one at a time</a>.</p>
+    {% call fkp.fold("Later", doc.later | length) %}
+      <div class="stack"><p class="muted">Not yet due, or held back by the cap. A later run takes them, largest first. <a href="/review?scope=later">Go through them one at a time</a>.</p>
       <div class="panel">{% for item in doc.later %}{% set section = 'later' %}{% include "_card.html" %}{% endfor %}</div></div>
-    </details>
+    {% endcall %}
     {% endif %}
     {% if doc.kept %}
-    <details class="fold"><summary><b>Being kept for a year</b>&nbsp;<span class="num">{{ doc.kept | length }}</span></summary>
-      <div class="body stack"><p class="muted">The judge chose to keep these for a year, then judges them again. Keep forever adds cleanup-keep so no run deletes them; Delete instead marks them for the next run. <a href="/review?scope=kept">Go through them one at a time</a>.</p>
+    {% call fkp.fold("Being kept for a year", doc.kept | length) %}
+      <div class="stack"><p class="muted">The judge chose to keep these for a year, then judges them again. Keep forever adds cleanup-keep so no run deletes them; Delete instead marks them for the next run. <a href="/review?scope=kept">Go through them one at a time</a>.</p>
       <div class="panel">{% for item in doc.kept %}{% set section = 'kept' %}{% include "_card.html" %}{% endfor %}</div></div>
-    </details>
+    {% endcall %}
     {% endif %}
     {% if doc.deleted %}
-    <details class="fold"><summary><b>{{ 'Would have gone' if rehearsal else 'Deleted' }} last run</b>&nbsp;<span class="num">{{ doc.deleted | length }}</span></summary>
-      <div class="body"><div class="panel">{% for item in doc.deleted %}{% set section = 'deleted' %}{% include "_card.html" %}{% endfor %}</div></div>
-    </details>
+    {% call fkp.fold(('Would have gone' if rehearsal else 'Deleted') ~ ' last run', doc.deleted | length) %}
+      <div class="panel">{% for item in doc.deleted %}{% set section = 'deleted' %}{% include "_card.html" %}{% endfor %}</div>
+    {% endcall %}
     {% endif %}
   </section>
   {% endif %}

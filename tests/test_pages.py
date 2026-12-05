@@ -46,7 +46,11 @@ def test_a_missing_page_is_the_shared_not_found_page(env):
     assert missing.status_code == 404
     assert "Page not found" in missing.text and 'href="/"' in missing.text
     title = client.get("/title/film/999", headers=html)
-    assert title.status_code == 404 and "There is no such title." in title.text
+    assert title.status_code == 404 and "Title not found." in title.text
+    assert '<a class="btn" href="/">Open This week</a>' in title.text
+    run = client.get("/run/film/nope", headers=html)
+    assert run.status_code == 404 and "Run not found." in run.text
+    assert '<a class="btn" href="/runs">Open Runs</a>' in run.text
     api = client.get("/api/v1/no-such-thing", headers=html)
     assert api.status_code == 404 and set(api.json()) == {"error"}  # the phone's answer as before
 
@@ -62,6 +66,8 @@ def test_this_week_shows_every_section(env):
     assert "requested by housemate" in page
     assert "Needs you" in page and "Could not be assessed</span>" in page
     assert "Later" in page and "Being kept" in page and "Deleted last run" in page
+    assert '<details class="fold">\n  <summary>Later<span class="muted num">' in page
+    assert "<small>Due " in page  # a card inside the fold still knows its section
     assert "Dry run." in page and "The last run was blocked" in page
     # buttons offered only as each entry allows
     card = page.split('id="film-105"')[1].split("\n</div>")[0]
