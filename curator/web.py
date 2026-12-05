@@ -86,6 +86,11 @@ def gb(v: Any) -> str:
     return f"{f / 1000:,.2f} TB" if f >= 1000 else f"{f:,.1f} GB"
 
 
+def cap_text(cap: Any) -> str:
+    """The run's deletion cap as This week words it, on the page and on the phone."""
+    return f"at most {cap} {'title' if cap == 1 else 'titles'} a run"
+
+
 def imdb_fact(item: dict) -> str:
     """The rating as the IMDb link says it; plain "IMDb" when the record has no score."""
     if item.get("imdb_score") is None:
@@ -210,6 +215,7 @@ def create_app(
 
     tpl.env.filters.update(
         gb=gb,
+        cap_text=cap_text,
         fact_list=fact_list,
         imdb_fact=imdb_fact,
         total_gb=total_gb,

@@ -22,7 +22,7 @@
   {{ fkp.page_head(names[v.library], sub=sub) }}
   <div class="stats">
     {% set label %}{{ fkp.badge('Would go' if rehearsal else 'Going', 'warn' if rehearsal else 'bad') }} on {{ run_day }}{% endset %}
-    {% set note %}{{ v.going | total_gb }} · at most {{ doc.cap }} a run{% set saved = (doc.going | length) - (v.going | length) %}{% if saved %} · {{ saved }} kept by you{% endif %}{% endset %}
+    {% set note %}{{ v.going | total_gb }} · {{ doc.cap | cap_text }}{% set saved = (doc.going | length) - (v.going | length) %}{% if saved %} · {{ saved }} kept by you{% endif %}{% endset %}
     {{ fkp.stat(label, v.going | length, note=note) }}
     {{ fkp.stat("Later", doc.later | length) }}
     {{ fkp.stat("Kept for a year", doc.kept | length) }}
