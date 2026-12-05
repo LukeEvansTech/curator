@@ -962,7 +962,6 @@ def create_app(
             nav="ops",
             libs=libs,
             rejects=rejects,
-            schedule=s.allow_schedule,
             public_url=s.public_url,
             running=fk_runs.busy(db),
         )

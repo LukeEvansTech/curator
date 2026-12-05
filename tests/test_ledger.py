@@ -44,7 +44,9 @@ def test_a_library_that_could_not_be_read_is_a_failed_source_not_an_empty_one(en
 
 def test_runs_shows_what_the_last_read_covered(env):
     _, _, client, film, _ = env
-    assert "No runs yet" in client.get("/runs").text
+    page = client.get("/runs").text
+    assert "No runs yet" in page
+    assert "every 6 hours at 23 minutes past" in page  # the schedule in words, from the library
     film.fail = OSError("down")
     read_now(client)
     text = client.get("/runs").text
