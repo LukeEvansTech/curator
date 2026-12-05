@@ -26,7 +26,7 @@ fastapi==0.165.0
     # via
     #   -r requirements.in
     #   fieldkit
-fieldkit @ git+https://github.com/LukeEvansTech/fieldkit@39f6294be3e615fb389259f3c2f49e36a4ff2c84
+fieldkit @ git+https://github.com/LukeEvansTech/fieldkit@14f6819b4addd51f723651284b7324ad7d77e992
     # via -r requirements.in
 h11==0.16.0
     # via uvicorn
