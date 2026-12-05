@@ -10,7 +10,7 @@
 {% block main %}
 {% set heading %}{{ names[run.library] }} run, {{ fkp.when(run.generated_at) }}{% endset %}
 {% set sub %}{{ run.run_id or 'No run id' }} · document version <span class="num">{{ run.version }}</span>{% if run.documents > 1 %} · published {{ run.documents }} times{% endif %}{% endset %}
-{{ fkp.page_head(heading, level=1, sub=sub, crumbs=[("Runs", "/runs")]) }}
+{{ fkp.page_head(heading, level=1, sub=sub, crumbs=[("Runs", "/runs"), ("Engine runs", "/runs/engines")]) }}
 {% if blocks %}{{ fkp.notices([('bad', 'Blocked, so nothing was deleted.')]) }}{% for b in blocks %}{{ fkp.notices([('warn', b)]) }}{% endfor %}{% endif %}
 <section class="panel">
   {{ fkp.panel_head("Run") }}

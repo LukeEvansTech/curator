@@ -1,6 +1,6 @@
 """This week's buttons: Keep, Delete instead, Undo, and everything they must refuse."""
 
-from conftest import press, publish, sample
+from conftest import press, publish, read_now, sample
 
 
 def setup(env):
@@ -316,7 +316,7 @@ def test_any_fresh_read_that_sees_the_tag_gone_ends_undo(env):
     from conftest import token_of
 
     db, client, film = setup(env)
-    client.post("/allow/refresh")  # the title page reads live tags for titles in the library
+    read_now(client)  # the title page reads live tags for titles in the library
     for observe in ("/allow", "/title/film/101", "refresh", "/ops", "press"):
         db.run("DELETE FROM taps")
         film.tags["cleanup-keep"][1].discard(101)
@@ -324,7 +324,7 @@ def test_any_fresh_read_that_sees_the_tag_gone_ends_undo(env):
         token = token_of(client, "film")  # a page already open, drawn while the tag was there
         film.tags["cleanup-keep"][1].discard(101)  # removed in Radarr
         if observe == "refresh":
-            client.post("/allow/refresh")
+            read_now(client)
         elif observe == "press":  # pressing another title reads every tag
             film.tags["cleanup-keep"][1].discard(103)
             db.run("DELETE FROM taps WHERE item_id = 103")

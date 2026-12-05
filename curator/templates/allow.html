@@ -78,5 +78,5 @@
 <div class="panel">{% if counts.film or counts.tv %}{{ fkp.empty("Nothing on the allow list matches.", "Clear the search, or look in Add a title.") }}{% else %}{{ fkp.empty("The libraries have not been read yet.", "Read them now from Ops.", "Ops", "/ops") }}{% endif %}</div>
 {% endif %}
 {% endif %}
-<form method="post" action="/allow/refresh"><input type="hidden" name="back" value="/allow"><button type="submit" class="btn">Read the libraries again</button></form>
+<form method="post" action="/runs/now"><button type="submit" class="btn">Read the libraries again</button></form>
 {% endblock %}

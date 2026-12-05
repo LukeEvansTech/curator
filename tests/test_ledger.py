@@ -3,7 +3,7 @@
 # pylint: disable=missing-function-docstring
 from types import SimpleNamespace
 
-from conftest import publish, sample
+from conftest import publish, read_now, sample
 from curator import web
 from curator.db import ledger
 
@@ -17,7 +17,7 @@ def test_a_refresh_is_recorded_and_the_engine_runs_are_left_alone(env):
     publish(client, "film", sample("film-v1"))
     engine_runs = db.all("SELECT * FROM runs")
     assert engine_runs
-    client.post("/allow/refresh")
+    read_now(client)
     run = db.one("SELECT * FROM fk_runs")
     assert (run["status"], run["trigger"], run["listings"]) == ("success", "manual", 8)
     assert {k: v["count"] for k, v in sources(db).items()} == {"film": 6, "tv": 2}
@@ -28,13 +28,13 @@ def test_a_refresh_is_recorded_and_the_engine_runs_are_left_alone(env):
 def test_a_library_that_could_not_be_read_is_a_failed_source_not_an_empty_one(env):
     _, db, client, film, tv = env
     film.fail = OSError("down")
-    client.post("/allow/refresh")
+    read_now(client)
     run = db.one("SELECT * FROM fk_runs")
     assert (run["status"], run["listings"]) == ("partial", 2)
     assert sources(db)["film"]["count"] is None
     assert "Radarr could not be reached" in sources(db)["film"]["error"]
     tv.fail = OSError("down")
-    client.post("/allow/refresh")
+    read_now(client)
     last = db.one("SELECT * FROM fk_runs ORDER BY id DESC LIMIT 1")
     assert (last["status"], last["listings"]) == ("failed", 0)
     # only the first run delivered, so the last-success time is that run's
@@ -42,12 +42,12 @@ def test_a_library_that_could_not_be_read_is_a_failed_source_not_an_empty_one(en
     assert ledger.last_success(db) == ledger.last_success(db, f"id = {first}")
 
 
-def test_ops_shows_what_the_last_read_covered(env):
+def test_runs_shows_what_the_last_read_covered(env):
     _, _, client, film, _ = env
-    assert "Last read:" not in client.get("/ops").text
+    assert "No runs yet" in client.get("/runs").text
     film.fail = OSError("down")
-    client.post("/allow/refresh")
-    text = client.get("/ops").text
+    read_now(client)
+    text = client.get("/runs").text
     assert "film: FAILED (Radarr could not be reached" in text
     assert "tv: ok, 2 titles" in text
 
@@ -56,8 +56,10 @@ def test_a_read_in_progress_turns_the_button_away_and_records_nothing(env):
     _, db, client, _, _ = env
     with ledger.only(db) as mine:
         assert mine
-        assert client.post("/allow/refresh").status_code == 409
+        reply = read_now(client, follow_redirects=False)
+        assert reply.headers["location"] == "/runs?run=busy"
         assert "disabled" in client.get("/ops").text
+        assert 'disabled aria-pressed="true">Running</button>' in client.get("/runs").text
     assert db.all("SELECT * FROM fk_runs") == []
 
 

@@ -30,7 +30,8 @@ next weekly run    ─▶ the engine's plan reads the tags
 | ------------------------------- | ------------------------------------------------------------------------------------- |
 | `/`                             | Per library: totals, Going, Needs you, Later, Being kept for a year, Deleted last run |
 | `/review`                       | One title at a time: Keep, let it go or decide later, until the list is answered      |
-| `/runs`, `/run/{library}/{run}` | Every run: counts, plan funnel, judge batches, tokens and cost, digest, JSON          |
+| `/runs`                         | Every read of the allow list from the services, and the Run now button                |
+| `/runs/engines`, `/run/{l}/{r}` | Every engine run: counts, plan funnel, judge batches, tokens and cost, digest, JSON   |
 | `/title/{library}/{id}`         | One title: facts, every verdict, what was done, button presses, service link          |
 | `/allow`                        | Protected titles and why (rating bar, `keep`, `cleanup-keep`); search to add one      |
 | `/deleted`                      | What went, largest first, and what a restore needs                                    |
@@ -51,8 +52,8 @@ login, as on the pages. `GLOSSARY.md` defines the words used.
 | `POST /api/v1/act`                    | `/review`  | One press; answers with the title's library as it now stands                    |
 | `GET /api/v1/deleted?library=&page=1` | `/deleted` | A page of 100, largest first, with the totals                                   |
 | `GET /api/v1/answers/film`            | none       | Titles kept against a deletion proposal and titles let go, for the judge        |
-| `GET /api/v1/status`                  | `/ops`     | The app, its version, and how the allow-list refresh is going                   |
-| `GET /api/v1/runs?page=1`             | `/ops`     | The allow-list refreshes, newest first                                          |
+| `GET /api/v1/status`                  | `/runs`    | The app, its version, and how the allow-list refresh is going                   |
+| `GET /api/v1/runs?page=1`             | `/runs`    | The allow-list refreshes, newest first                                          |
 
 Status, runs, errors and lists have the shapes fieldkit's `api` module gives every app: an error is
 `{"error": "..."}`, and a list is `items`, `page`, `pages`, `per_page` and `total`. The deleted list

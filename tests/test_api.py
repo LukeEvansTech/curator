@@ -1,6 +1,6 @@
 """The JSON API says what the pages say, and its one write is the pages' own press."""
 
-from conftest import HOSTILE, publish, sample
+from conftest import HOSTILE, publish, read_now, sample
 from curator.web import cap_text
 from fieldkit import pages
 
@@ -8,7 +8,7 @@ from fieldkit import pages
 def load(client):
     assert publish(client, "film", sample("film-v1")).status_code == 200
     assert publish(client, "tv", sample("tv-v2")).status_code == 200
-    assert client.post("/allow/refresh").status_code == 200  # reads the IMDb ids
+    assert read_now(client).status_code == 200  # reads the IMDb ids
 
 
 def week(client, library="film"):

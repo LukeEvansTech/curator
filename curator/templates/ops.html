@@ -17,8 +17,8 @@
   </dl></div>
 </section>
 {% endfor %}
-<form method="post" action="/allow/refresh"><button class="btn primary" type="submit" {{ 'disabled' if running }}>{{ 'Reading the allow list…' if running else 'Read the allow list now' }}</button></form>
-{% if coverage %}<p class="muted">Last read: {{ coverage | join('; ') }}.</p>{% endif %}
+<form method="post" action="/runs/now"><button class="btn primary" type="submit" {{ 'disabled' if running }}>{{ 'Reading the allow list…' if running else 'Read the allow list now' }}</button></form>
+<p class="muted">Each read is on <a href="/runs">Runs</a>.</p>
 <p class="muted">The allow list is read on its own schedule too (cron <span class="num">{{ schedule }}</span>).{% if not public_url %} No public URL is set.{% endif %}</p>
 
 <section class="panel">

@@ -1,23 +1,24 @@
 """Every page renders from a realistic document, and untrusted text never reaches the markup raw."""
 
-from conftest import HOSTILE, press, publish, sample
+from conftest import HOSTILE, press, publish, read_now, sample
 
 
 def load(client):
     assert publish(client, "film", sample("film-v1")).status_code == 200
     assert publish(client, "tv", sample("tv-v2")).status_code == 200
-    assert client.post("/allow/refresh").status_code == 200  # follows the redirect to /ops
+    assert read_now(client).status_code == 200  # follows the redirect to /runs
 
 
 def test_pages_render(env):
     _, _, client, *_ = env
-    for path in ("/", "/runs", "/allow", "/deleted", "/ops"):
+    for path in ("/", "/runs", "/runs/engines", "/allow", "/deleted", "/ops"):
         assert client.get(path).status_code == 200, path  # before anything has arrived
     load(client)
     for path in (
         "/",
         "/runs",
-        "/runs?library=tv",
+        "/runs/engines",
+        "/runs/engines?library=tv",
         "/run/film/run-20261115T080000-f1lm01",
         "/run/tv/run-20261115T081500-tv0001",
         "/title/film/101",
@@ -50,7 +51,7 @@ def test_a_missing_page_is_the_shared_not_found_page(env):
     assert '<a class="btn" href="/">Open This week</a>' in title.text
     run = client.get("/run/film/nope", headers=html)
     assert run.status_code == 404 and "Run not found." in run.text
-    assert '<a class="btn" href="/runs">Open Runs</a>' in run.text
+    assert '<a class="btn" href="/runs/engines">Open Engine runs</a>' in run.text
     api = client.get("/api/v1/no-such-thing", headers=html)
     assert api.status_code == 404 and set(api.json()) == {"error"}  # the phone's answer as before
 
@@ -146,7 +147,7 @@ def test_hostile_text_is_escaped_everywhere(env):
     assert publish(client, "tv", tv).status_code == 200
     for path in (
         "/",
-        "/runs",
+        "/runs/engines",
         "/run/film/doc-1",
         "/run/tv/run-20261115T081500-tv0001",
         "/title/film/101",
@@ -155,7 +156,7 @@ def test_hostile_text_is_escaped_everywhere(env):
         page = client.get(path).text
         assert "<script>alert(1)" not in page, path
         assert "<img src=x" not in page, path
-        if path != "/runs":  # the runs list shows none of the document's text
+        if path != "/runs/engines":  # the runs list shows none of the document's text
             assert "&lt;script&gt;" in page, path
 
 
@@ -198,9 +199,9 @@ def test_runs_page_through_the_whole_history(env):
             ).status_code
             == 200
         )
-    first = client.get("/runs").text
+    first = client.get("/runs/engines").text
     assert "Showing 1 to 50 of 60 runs" in first and "run-060" in first and "run-001" not in first
-    second = client.get("/runs?page=2").text
+    second = client.get("/runs/engines?page=2").text
     assert "run-001" in second and "run-060" not in second
 
 
