@@ -1,6 +1,7 @@
 [project]
 name = "curator"
-version = "0.5.2"
+# Not the release number: that is the git tag, which the image build stamps into APP_VERSION.
+version = "0.0.0"
 description = "Review pages for the weekly Radarr and Sonarr cleanup: every run, every verdict, one-tap overrides"
 requires-python = ">=3.12"
 
