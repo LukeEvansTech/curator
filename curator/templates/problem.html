@@ -2,6 +2,6 @@
 {% block title %}Not done{% endblock %}
 {% import "fieldkit_page.html" as fkp %}
 {% block main %}
-<h1>Not done</h1>
+{{ fkp.page_head("Not done", level=1) }}
 <div class="panel">{{ fkp.error(message, "Status " ~ status_code ~ ".", 'Back to the review' if back else 'Back to This week', back or '/') }}</div>
 {% endblock %}

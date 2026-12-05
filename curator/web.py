@@ -490,6 +490,8 @@ def create_app(
         ledger=ledger,
         next_run=lambda: scheduler.next_time(s.allow_schedule, s.timezone),
     )
+    # A browser asking for a missing page gets the shared not-found page, still a 404.
+    pages.errors(app, tpl, version=s.version)
 
     def live_or_none(library: str) -> dict[str, frozenset[int]] | None:
         """The decision tags read now, or None when the service is unset or could not be read."""
@@ -674,10 +676,10 @@ def create_app(
 
     def run_row(library: str, run_key: str):
         if library not in LIBRARIES:
-            raise HTTPException(404, "run not found")
+            raise HTTPException(404, "There is no such run.")
         row = db.one("SELECT * FROM runs WHERE library = ? AND run_key = ?", library, run_key[:200])
         if not row:
-            raise HTTPException(404, "run not found")
+            raise HTTPException(404, "There is no such run.")
         return row
 
     @app.get("/run/{library}/{run_key}", response_class=HTMLResponse)
@@ -721,11 +723,11 @@ def create_app(
     @app.get("/title/{library}/{item_id}", response_class=HTMLResponse)
     def title_page(request: Request, library: str, item_id: int):
         if library not in LIBRARIES:
-            raise HTTPException(404, "title not found")
+            raise HTTPException(404, "There is no such title.")
         t = db.one("SELECT * FROM titles WHERE library = ? AND id = ?", library, item_id)
         c = db.one("SELECT * FROM catalogue WHERE library = ? AND id = ?", library, item_id)
         if not t and not c:
-            raise HTTPException(404, "title not found")
+            raise HTTPException(404, "There is no such title.")
         now_tags = live_or_none(library) if c else None
         cat = overlay(allow.decode(c), now_tags) if c else None
         latest = latest_doc(db, library)

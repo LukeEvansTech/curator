@@ -2,7 +2,7 @@
 {% block title %}Runs{% endblock %}
 {% import "fieldkit_page.html" as fkp %}
 {% block main %}
-<h1>Runs</h1>
+{{ fkp.page_head("Runs", level=1) }}
 <form class="panel filters" method="get" action="/runs" aria-label="Filter">
   {{ fkp.select("library", "Library", names.items(), library, "Both") }}
   {{ fkp.buttons("/runs" if library else "") }}

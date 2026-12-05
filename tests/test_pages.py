@@ -39,6 +39,18 @@ def test_pages_render(env):
     assert client.get("/health").json()["ok"] is True
 
 
+def test_a_missing_page_is_the_shared_not_found_page(env):
+    _, _, client, *_ = env
+    html = {"accept": "text/html"}
+    missing = client.get("/no-such-page", headers=html)
+    assert missing.status_code == 404
+    assert "Page not found" in missing.text and 'href="/"' in missing.text
+    title = client.get("/title/film/999", headers=html)
+    assert title.status_code == 404 and "There is no such title." in title.text
+    api = client.get("/api/v1/no-such-thing", headers=html)
+    assert api.status_code == 404 and set(api.json()) == {"error"}  # the phone's answer as before
+
+
 def test_this_week_shows_every_section(env):
     _, _, client, *_ = env
     load(client)
