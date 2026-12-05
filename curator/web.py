@@ -13,7 +13,7 @@ import threading
 import time
 import urllib.parse
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
@@ -253,7 +253,7 @@ def create_app(
         live_cache[library] = (time.monotonic(), tags)
         return tags
 
-    def refresh_all(trigger: str = "schedule") -> dict[str, str]:
+    def refresh_all(trigger: str = "schedule") -> dict[str, str] | Literal[False]:
         return allow.refresh_all(db, {lib: clients[lib] for lib in LIBRARIES}, trigger)
 
     if start_scheduler:
@@ -495,6 +495,7 @@ def create_app(
         db=db,
         ledger=ledger,
         next_run=lambda: scheduler.next_time(s.allow_schedule, s.timezone),
+        items=("title", "titles"),  # as the Runs page words them
     )
     # A browser asking for a missing page gets the shared not-found page, still a 404.
     pages.errors(app, tpl, version=s.version)
@@ -658,8 +659,29 @@ def create_app(
         return RedirectResponse(f"/#{library}-{int(id)}", status_code=303)
 
     # --- runs ---
-    @app.get("/runs", response_class=HTMLResponse)
-    def runs(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
+    # The shared page reads the allow-list refresh ledger; the engines' runs keep their own page.
+    pages.runs_page(
+        app,
+        tpl,
+        db=db,
+        ledger=ledger,
+        items=("title", "titles"),
+        schedule=s.allow_schedule,
+        tz=s.timezone,
+        template="runs.html",
+        context=lambda _request: {"nav": "runs"},
+    )
+
+    def read_libraries(trigger: str) -> bool:
+        return refresh_all(trigger) is not False
+
+    def start(trigger: str) -> bool | str:
+        return fk_runs.begin(db, read_libraries, trigger)
+
+    pages.run_now(app, start=start)
+
+    @app.get("/runs/engines", response_class=HTMLResponse)
+    def engine_runs(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
         lib = library if library in LIBRARIES else ""
         count = count_rows(db, "SELECT count(*) FROM runs WHERE (? = '' OR library = ?)", lib, lib)
         pg = pages.pager(page_no, RUNS_PAGE, total=count)
@@ -673,7 +695,7 @@ def create_app(
         )
         return page(
             request,
-            "runs.html",
+            "engines.html",
             nav="runs",
             runs=rows,
             library=lib,
@@ -682,10 +704,10 @@ def create_app(
 
     def run_row(library: str, run_key: str):
         if library not in LIBRARIES:
-            raise pages.not_found("Run not found", "Open Runs", "/runs")
+            raise pages.not_found("Run not found", "Open Engine runs", "/runs/engines")
         row = db.one("SELECT * FROM runs WHERE library = ? AND run_key = ?", library, run_key[:200])
         if not row:
-            raise pages.not_found("Run not found", "Open Runs", "/runs")
+            raise pages.not_found("Run not found", "Open Engine runs", "/runs/engines")
         return row
 
     @app.get("/run/{library}/{run_key}", response_class=HTMLResponse)
@@ -884,12 +906,6 @@ def create_app(
         )
         return RedirectResponse(target, status_code=303)
 
-    @app.post("/allow/refresh")
-    def allow_refresh(request: Request, back: str = Form("/ops")):
-        if not refresh_all("manual"):
-            return problem(request, 409, "The allow list is already being read. Try again shortly.")
-        return RedirectResponse("/allow" if back == "/allow" else "/ops", status_code=303)
-
     # --- deleted ---
     @app.get("/deleted", response_class=HTMLResponse)
     def deleted(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
@@ -940,10 +956,6 @@ def create_app(
                 }
             )
         rejects = db.all("SELECT * FROM rejects ORDER BY id DESC LIMIT 30")
-        last_run = db.one(
-            "SELECT id FROM fk_runs WHERE finished IS NOT NULL ORDER BY id DESC LIMIT 1"
-        )
-        coverage = ledger.coverage(db, last_run["id"], ("title", "titles")) if last_run else []
         return page(
             request,
             "ops.html",
@@ -953,7 +965,6 @@ def create_app(
             schedule=s.allow_schedule,
             public_url=s.public_url,
             running=fk_runs.busy(db),
-            coverage=coverage,
         )
 
     return app

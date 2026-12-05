@@ -1,12 +1,12 @@
 """The allow list: read from the services, why each title is on it, and cleanup-keep add and remove."""
 
-from conftest import press, publish, sample
+from conftest import press, publish, read_now, sample
 from curator import allow
 
 
 def refreshed(env):
     _, db, client, film, tv = env
-    assert client.post("/allow/refresh", follow_redirects=False).status_code == 303
+    assert read_now(client, follow_redirects=False).status_code == 303
     return db, client, film, tv
 
 
@@ -72,7 +72,7 @@ def test_add_a_title_searches_the_library_and_offers_only_what_changes_something
     def found(q: str) -> str:
         page = client.get(f"/allow?show=all&q={q}").text
         results = page.split('<div class="panel">')[1]  # the one row, before the refresh form
-        return results.split('<form method="post" action="/allow/refresh">')[0]
+        return results.split('<form method="post" action="/runs/now">')[0]
 
     blank = client.get("/allow?show=all").text
     assert "Search for a title, then add it." in blank and '<div class="item">' not in blank
@@ -150,7 +150,7 @@ def test_allow_refusals(env):
 def test_removing_on_the_allow_list_closes_a_this_week_keep(env):
     _, db, client, _, _ = env
     publish(client, "film", sample("film-v1"))
-    client.post("/allow/refresh")
+    read_now(client)
     assert press(client, 101, "keep").status_code == 303
     client.post("/allow/act", data={"library": "film", "id": "101", "action": "remove"})
     assert (
@@ -163,7 +163,7 @@ def test_removing_on_the_allow_list_closes_a_this_week_keep(env):
 def test_a_failed_read_keeps_the_last_good_copy_and_says_so(env):
     db, client, film, _ = refreshed(env)
     film.fail = OSError("down")
-    client.post("/allow/refresh")
+    read_now(client)
     assert db.one("SELECT count(*) AS n FROM catalogue WHERE library = 'film'")["n"] == 6
     assert "failed: Radarr could not be reached" in client.get("/allow").text
     assert 'curator_allow_refresh_ok{library="film"} 0' in client.get("/metrics").text
@@ -178,7 +178,7 @@ def test_refresh_shares_the_lock_with_tag_changes():
 def test_a_pending_keep_confirmed_later_joins_the_allow_list(env):
     _, _, client, film, _ = env
     publish(client, "film", sample("film-v1"))
-    client.post("/allow/refresh")
+    read_now(client)
     film.ignore.add(101)
     assert press(client, 101, "keep").status_code == 502
     film.ignore.clear()
@@ -203,7 +203,7 @@ def test_allow_list_shows_live_decision_tags_without_a_full_refresh(env):
 def test_an_unconfirmed_allow_list_removal_releases_a_this_week_keep(env):
     _, db, client, film, _ = env
     publish(client, "film", sample("film-v1"))
-    client.post("/allow/refresh")
+    read_now(client)
     assert press(client, 101, "keep").status_code == 303
     film.ignore.add(101)
     r = client.post("/allow/act", data={"library": "film", "id": "101", "action": "remove"})

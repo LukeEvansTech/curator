@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -249,3 +250,12 @@ def press(
     data = {"library": library, "id": str(item_id), "action": action}
     data["token"] = token_of(client, library) if token is None else token
     return client.post("/act", data=data, follow_redirects=False)
+
+
+def read_now(client: TestClient, **kw):
+    """Press Run now and wait for the read it started: it runs on its own thread."""
+    reply = client.post("/runs/now", **kw)
+    for worker in threading.enumerate():
+        if worker.name.startswith("run-"):
+            worker.join(10)
+    return reply

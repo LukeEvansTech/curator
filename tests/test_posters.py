@@ -3,7 +3,7 @@
 import urllib.error
 
 import pytest
-from conftest import publish, sample
+from conftest import publish, read_now, sample
 from curator import arr
 
 JPEG = b"\xff\xd8\xff\xe0" + b"poster" * 40
@@ -131,7 +131,7 @@ def test_only_a_known_library_and_a_real_id(env):
 def test_a_card_shows_its_poster_and_links_to_imdb(env):
     _, _, client, *_ = env
     assert publish(client, "film", sample("film-v1")).status_code == 200
-    client.post("/allow/refresh")
+    read_now(client)
     page = client.get("/").text
     card = page.split('id="film-101"')[1].split("\n</div>")[0]
     assert 'src="/poster/film/101"' in card and 'loading="lazy"' in card
@@ -146,7 +146,7 @@ def test_a_card_shows_its_poster_and_links_to_imdb(env):
 def test_a_title_with_no_known_id_links_to_an_imdb_search(env):
     _, _, client, *_ = env
     assert publish(client, "film", sample("film-v1")).status_code == 200
-    client.post("/allow/refresh")
+    read_now(client)
     card = client.get("/").text.split('id="film-105"')[1].split("\n</div>")[0]
     assert 'href="https://www.imdb.com/find/?q=Ten+Brides+in+a+Lighthouse+1984&amp;s=tt"' in card
 
@@ -155,15 +155,15 @@ def test_an_id_that_is_not_an_imdb_id_is_never_stored(env):
     _, db, client, film, _ = env
     film.titles[1]["imdb"] = "javascript:alert(1)"
     film.titles[2]["imdb"] = "tt12"
-    client.post("/allow/refresh")
+    read_now(client)
     assert [r["id"] for r in db.all("SELECT id FROM links WHERE library = 'film'")] == [101]
 
 
 def test_the_imdb_id_is_kept_after_the_title_leaves_the_library(env):
     _, db, client, film, _ = env
-    client.post("/allow/refresh")
+    read_now(client)
     film.titles = [t for t in film.titles if t["id"] != 101]
-    client.post("/allow/refresh")
+    read_now(client)
     assert db.one("SELECT 1 FROM catalogue WHERE library = 'film' AND id = 101") is None
     assert db.one("SELECT imdb_id FROM links WHERE library = 'film' AND id = 101")["imdb_id"] == (
         "tt0000101"
@@ -173,7 +173,7 @@ def test_the_imdb_id_is_kept_after_the_title_leaves_the_library(env):
 def test_the_title_page_and_the_lists_show_posters_too(env):
     _, _, client, *_ = env
     assert publish(client, "film", sample("film-v1")).status_code == 200
-    client.post("/allow/refresh")
+    read_now(client)
     title = client.get("/title/film/101").text
     assert 'src="/poster/film/101"' in title
     assert 'href="https://www.imdb.com/title/tt0000101/"' in title

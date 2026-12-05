@@ -2,7 +2,7 @@
 
 import re
 
-from conftest import KEYS, publish, sample, signed
+from conftest import KEYS, publish, read_now, sample, signed
 
 OLD_TEXT = (
     "# HELP curator_last_document_timestamp_seconds When the newest accepted review document for a library arrived.\n"
@@ -49,9 +49,9 @@ def test_metrics_text_is_exactly_what_the_alert_rules_were_written_against(env):
     # a rejected publish, and the read that failed after a good one (film), against one never made (tv)
     body, headers = signed("film", sample("film-v1"), KEYS["tv"])
     assert client.post("/publish/film", content=body, headers=headers).status_code == 401
-    client.post("/allow/refresh")
+    read_now(client)
     film.fail = OSError("down")
-    client.post("/allow/refresh")
+    read_now(client)
     # fixed times, and a going size that is a whole number of gigabytes
     db.run("UPDATE documents SET received_at = '2026-11-15 08:00:00' WHERE library = 'film'")
     db.run("UPDATE documents SET received_at = '2026-11-16 09:00:00' WHERE library = 'tv'")

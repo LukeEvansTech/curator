@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import logging
 import time
+from typing import Literal
 
 from .arr import TAG_DELETE, TAGS, ArrError, TagClient
 from .db import DB, ledger
@@ -67,13 +68,15 @@ def refresh(db: DB, library: str, client: TagClient) -> str:
     return read(db, library, client)[1]
 
 
-def refresh_all(db: DB, clients: dict[str, TagClient], trigger: str = "schedule") -> dict[str, str]:
-    """Read every library under the run ledger's lock and record the run. {} when another read
-    holds the lock. A library that could not be read is a failed source, not an empty one.
+def refresh_all(
+    db: DB, clients: dict[str, TagClient], trigger: str = "schedule"
+) -> dict[str, str] | Literal[False]:
+    """Read every library under the run ledger's lock and record the run. False when another
+    read holds the lock. A library that could not be read is a failed source, not an empty one.
     """
     with ledger.only(db) as mine:
         if not mine:
-            return {}
+            return False
         run_id = ledger.start(db, trigger)  # no write transaction is open here
         out: dict[str, str] = {}
         error = None
