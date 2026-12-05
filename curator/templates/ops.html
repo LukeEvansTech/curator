@@ -5,11 +5,11 @@
 <h1>Ops</h1>
 {% for l in libs %}
 <section class="panel">
-  <header><h2>{{ names[l.library] }}</h2><span class="muted num">{{ fkp.count(l.count, "document") }}</span></header>
+  {{ fkp.panel_head(names[l.library], l.count, "document") }}
   <div class="pad"><dl class="facts">
     <dt>Last document</dt><dd>{% if l.last %}{{ fkp.when(l.last.received_at, true) }}{% if l.last.run_key %} · <a href="/run/{{ l.library }}/{{ l.last.run_key | urlencode }}">run</a>{% endif %}{% else %}{{ fkp.badge('None yet', 'bad') }}{% endif %}</dd>
     {% if l.last %}<dt>Generated</dt><dd>{{ fkp.when(l.last.generated_at) }}</dd>
-    <dt>Version · size</dt><dd class="num">v{{ l.last.version }} · {{ '{:,}'.format(l.last.size) }} bytes</dd>{% endif %}
+    <dt>Version · size</dt><dd class="num">v{{ l.last.version }} · {{ fkp.count(l.last.size, "byte", sep=true) }}</dd>{% endif %}
     <dt>Signing key</dt><dd>{% if l.key %}{{ fkp.badge('Set', 'ok') }}{% else %}{{ fkp.badge('Missing', 'bad') }} publishes are refused{% endif %}</dd>
     <dt>Tags in {{ service[l.library] }} now</dt><dd>{% if l.live is not none %}cleanup-keep <span class="num">{{ l.live['cleanup-keep'] }}</span> · cleanup-eligible <span class="num">{{ l.live['cleanup-eligible'] }}</span>{% else %}{{ fkp.badge(l.error, 'bad') }}{% endif %}</dd>
     <dt>Tags as last read</dt><dd>{% if l.held %}{% for k, n in l.held.items() %}{{ k }} <span class="num">{{ n }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% else %}none{% endif %}</dd>
@@ -22,8 +22,8 @@
 <p class="muted">The allow list is read on its own schedule too (cron <span class="num">{{ schedule }}</span>).{% if not public_url %} No public URL is set.{% endif %}</p>
 
 <section class="panel">
-  <header><h2>Refused publishes</h2><span class="muted num">{{ rejects | length }}</span></header>
-  {% for r in rejects %}<div class="item"><div><b><span class="num">{{ r.status }}</span> · {{ r.library }}</b><small>{{ fkp.when(r.at) }} · {{ r.reason }} · <span class="num">{{ '{:,}'.format(r.size) }}</span> bytes</small></div></div>
+  {{ fkp.panel_head("Refused publishes", rejects | length) }}
+  {% for r in rejects %}<div class="item"><div><b><span class="num">{{ r.status }}</span> · {{ r.library }}</b><small>{{ fkp.when(r.at) }} · {{ r.reason }} · <span class="num">{{ fkp.count(r.size, "byte", sep=true) }}</span></small></div></div>
   {% else %}{{ fkp.empty("No publish has been refused.") }}{% endfor %}
 </section>
 {% endblock %}

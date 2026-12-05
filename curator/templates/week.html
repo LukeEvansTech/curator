@@ -34,7 +34,7 @@
   {% endfor %}
 
   <section class="panel">
-    <header><h3>{{ 'Would go' if rehearsal else 'Going' }} on {{ run_day }}</h3><span class="muted num">{{ v.going | length }}</span></header>
+    {{ fkp.panel_head(('Would go' if rehearsal else 'Going') ~ ' on ' ~ run_day, v.going | length) }}
     <div class="pad"><p class="muted">Leave a title alone and the next run deletes it. Keep protects it for good. <a href="/review">Go through them one at a time</a>.</p></div>
     {% for item in doc.going %}{% set section = 'going' %}{% include "_card.html" %}
     {% else %}{{ fkp.empty("Nothing is due at the next run.") }}{% endfor %}
@@ -42,7 +42,7 @@
 
   {% if doc.needs_you %}
   <section class="panel">
-    <header><h3>Needs you</h3><span class="muted num">{{ doc.needs_you | length }}</span></header>
+    {{ fkp.panel_head("Needs you", doc.needs_you | length) }}
     <div class="pad"><p class="muted">Nothing happens to these until somebody decides.</p></div>
     {% for item in doc.needs_you %}{% set section = 'needs_you' %}{% include "_card.html" %}{% endfor %}
   </section>

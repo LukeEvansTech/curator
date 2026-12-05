@@ -3,7 +3,7 @@
 {% import "fieldkit_page.html" as fkp %}
 {% macro group(title, pairs) %}
 <section class="panel">
-  <header><h2>{{ title }}</h2></header>
+  {{ fkp.panel_head(title) }}
   <div class="pad"><dl class="facts">{% for k, v in pairs %}<dt>{{ k | replace('counts.', '') | replace('_', ' ') }}</dt><dd>{{ v }}</dd>{% endfor %}</dl></div>
 </section>
 {% endmacro %}
@@ -13,7 +13,7 @@
 <p class="muted">{{ run.run_id or 'No run id' }} · document version <span class="num">{{ run.version }}</span>{% if run.documents > 1 %} · published {{ run.documents }} times{% endif %}</p>
 {% if blocks %}{{ fkp.notices([('bad', 'Blocked, so nothing was deleted.')]) }}{% for b in blocks %}{{ fkp.notices([('warn', b)]) }}{% endfor %}{% endif %}
 <section class="panel">
-  <header><h2>Run</h2></header>
+  {{ fkp.panel_head("Run") }}
   <div class="pad"><dl class="facts">
     <dt>Mode</dt><dd>{{ fkp.badge('Act' if run.mode == 'act' else 'Dry run') }}</dd>
     <dt>Received</dt><dd>{{ fkp.when(run.received_at) }}</dd>
@@ -28,10 +28,10 @@
 </section>
 
 {% if funnel %}{{ group('Plan', funnel.items()) }}
-{% else %}<section class="panel"><header><h2>Plan</h2></header>{{ fkp.empty("This document carries no plan counts.", "They arrive with document version 2.") }}</section>{% endif %}
+{% else %}<section class="panel">{{ fkp.panel_head("Plan") }}{{ fkp.empty("This document carries no plan counts.", "They arrive with document version 2.") }}</section>{% endif %}
 
 <section class="panel">
-  <header><h2>Judge</h2></header>
+  {{ fkp.panel_head("Judge") }}
   {% if judge or run.judge_status or run.model or run.judge_batches is not none or run.judge_failed is not none or run.tokens_in is not none or run.tokens_out is not none %}
   <div class="pad"><dl class="facts">
     {% if run.judge_status %}<dt>Status</dt><dd>{{ run.judge_status }}</dd>{% endif %}
@@ -47,20 +47,20 @@
 </section>
 
 {% if executor %}{{ group('Executor', executor.items()) }}
-{% else %}<section class="panel"><header><h2>Executor</h2></header>{{ fkp.empty("This document carries no executor totals.") }}</section>{% endif %}
+{% else %}<section class="panel">{{ fkp.panel_head("Executor") }}{{ fkp.empty("This document carries no executor totals.") }}</section>{% endif %}
 
 {% for name, g in groups.items() %}{{ group(name | replace('_', ' ') | capitalize, g.items()) }}{% endfor %}
 {% if singles %}{{ group('Other', singles.items()) }}{% endif %}
 
 {% if deleted %}
 <section class="panel">
-  <header><h2>{{ 'Deleted' if run.mode == 'act' else 'Would have gone' }}</h2><span class="muted num">{{ deleted | length }}</span></header>
+  {{ fkp.panel_head('Deleted' if run.mode == 'act' else 'Would have gone', deleted | length) }}
   {% for a in deleted %}<div class="item"><div><b><a href="/title/{{ a.library }}/{{ a.item_id }}">{{ a.title }}{% if a.year %} ({{ a.year }}){% endif %}</a></b><small class="num">{{ a.size_gb | gb }}</small></div></div>{% endfor %}
 </section>
 {% endif %}
 
 <section class="panel">
-  <header><h2>Digest</h2></header>
+  {{ fkp.panel_head("Digest") }}
   {% if run.digest %}<div class="pad"><pre class="cmd" tabindex="0">{{ run.digest }}</pre></div>
   {% else %}{{ fkp.empty("This document carries no digest text.") }}{% endif %}
 </section>

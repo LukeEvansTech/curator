@@ -194,14 +194,10 @@ def create_app(
     tpl = Jinja2Templates(directory=HERE / "templates")  # autoescape on for .html
     assert tpl.env.autoescape  # nosec B101: every page relies on it
 
-    def local(stamp: Any) -> dt.datetime | None:
-        at = moment(stamp) if isinstance(stamp, str) else None
-        return at.astimezone(tz) if at else None
-
     def day(stamp: Any) -> str:
-        """The phone's wording for a day; the pages use the shared `day` macro."""
-        at = local(stamp)
-        return f"{at:%A %-d %B}" if at else "the next run"
+        """The run's day for the phone, worded as the pages' shared `day` macro words it."""
+        at = moment(stamp)
+        return pages.day(at, tz) if at else "the next run"
 
     def cost(tokens_in: Any, tokens_out: Any) -> str:
         if tokens_in is None and tokens_out is None:

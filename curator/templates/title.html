@@ -23,7 +23,7 @@
 </div></section>
 
 <section class="panel">
-  <header><h2>Verdicts</h2><span class="muted num">{{ verdicts | length }}</span></header>
+  {{ fkp.panel_head("Verdicts", verdicts | length) }}
   {% for x in verdicts %}
   <div class="item"><div>
     <div class="row">{{ fkp.badge(x.verdict | capitalize, 'bad' if x.verdict == 'delete' else 'ok' if x.verdict == 'keep' else '') }}<small>{{ byline.get(x.by, x.by) }}</small></div>
@@ -34,14 +34,14 @@
 </section>
 
 <section class="panel">
-  <header><h2>Done to it</h2><span class="muted num">{{ actions | length }}</span></header>
+  {{ fkp.panel_head("Done to it", actions | length) }}
   {% for a in actions %}
   <div class="item"><div><b>{{ 'Deleted' if a.kind == 'deleted' else 'Would have been deleted' }} <span class="num">{{ a.size_gb | gb }}</span></b><small>{{ fkp.when(a.at) }} · run {{ a.run_key }}</small></div></div>
   {% else %}{{ fkp.empty("Nothing has been done to it.") }}{% endfor %}
 </section>
 
 <section class="panel">
-  <header><h2>Taps</h2><span class="muted num">{{ taps | length }}</span></header>
+  {{ fkp.panel_head("Taps", taps | length) }}
   {% for p in taps %}
   <div class="item"><div><b>{{ 'Added' if p.added else 'Removed' }} {{ p.tag }}</b><small>{{ 'This week' if p.page == 'week' else 'Allow list' }} · {{ fkp.when(p.at) }}{% if p.undone_at %} · {{ p.undo_note or 'undone' }} {{ fkp.when(p.undone_at) }}{% endif %}</small></div></div>
   {% else %}{{ fkp.empty("No button has been pressed for this title.") }}{% endfor %}
