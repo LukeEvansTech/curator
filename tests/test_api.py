@@ -1,6 +1,7 @@
 """The JSON API says what the pages say, and its one write is the pages' own press."""
 
 from conftest import HOSTILE, publish, sample
+from curator.web import cap_text
 from fieldkit import pages
 
 
@@ -47,7 +48,8 @@ def test_the_week_carries_the_page_headline(env):
         # The phone words the run's day exactly as the page does.
         assert lib["next_run_day"] == pages.day(lib["next_run_at"], s.timezone) == "Sun 22 Nov 2026"
         assert f'>{lib["next_run_day"]}</time>' in section
-        assert f'{lib["going_size"]} · at most {lib["cap"]} a run' in section
+        assert lib["cap_text"] == f'at most {lib["cap"]} titles a run'
+        assert f'{lib["going_size"]} · {lib["cap_text"]}' in section
         assert (
             f'<span class="label">Later</span><span class="value num">{lib["counts"]["later"]}</span>'
             in section
@@ -327,3 +329,8 @@ def test_only_configured_hosts_are_answered(tmp_path, monkeypatch):
     assert unsigned.json()["ok"] is False
     stranger = TestClient(app, base_url="http://evil.example")
     assert stranger.post("/publish/film", content=b"{}").text == "Invalid host"
+
+
+def test_the_cap_names_what_it_counts():
+    assert cap_text(20) == "at most 20 titles a run"
+    assert cap_text(1) == "at most 1 title a run"
