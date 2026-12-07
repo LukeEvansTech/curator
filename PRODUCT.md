@@ -24,7 +24,7 @@ never invisible again.
 
 - Pages: This week, Runs and one run, one title, Allow list, Deleted, Ops.
 - Writes only two tags (`cleanup-keep`, `cleanup-eligible`) through the services' APIs.
-- Server-rendered FastAPI and Jinja, one CSS file, no script.
+- Server-rendered FastAPI and Jinja, one CSS file, one shared script (filters apply as they change).
 - Titles, synopses and reasons come from third-party databases and a model: untrusted text.
 
 ## Product Principles

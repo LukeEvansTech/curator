@@ -33,7 +33,10 @@ def test_pages_render(env):
     ):
         r = client.get(path)
         assert r.status_code == 200, path
-        assert r.headers["content-security-policy"].startswith("default-src 'none'")
+        policy = r.headers["content-security-policy"]
+        assert policy.startswith("default-src 'none'")
+        # The shared filter script loads; an injected inline script still cannot run.
+        assert "script-src 'self';" in policy and "unsafe" not in policy
     assert client.get("/title/film/999").status_code == 404
     assert client.get("/run/film/nope").status_code == 404
     assert client.get("/title/music/1").status_code == 404
