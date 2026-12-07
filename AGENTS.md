@@ -57,8 +57,9 @@ it; this file holds what the code does not say.
   (read back, since the editor endpoint acknowledges before acting). A tag already set elsewhere
   is left alone and never becomes undoable.
 - **All document and service text is untrusted.** Autoescape stays on; never `| safe`,
-  `Markup` or a raw string into HTML. The pages run no script and load nothing from elsewhere
-  (the content security policy in `web.py` enforces it). A poster is served from this app's own
+  `Markup` or a raw string into HTML. The pages run only the shared design script, served from this
+  app's own address, no inline script, and load nothing from elsewhere (the content security
+  policy in `web.py` enforces it). A poster is served from this app's own
   address, only when it is small and starts with an image's bytes; the service's word for its
   type is not used. IMDb is a link, never a load, and carries no referrer.
 - **Publish checks run in this order:** known library, key configured, size, signature

@@ -71,8 +71,9 @@ POSTER_SECONDS = 7 * 86400  # how long a browser keeps a poster this app holds
 NO_POSTER_SECONDS = 3600  # and how long it takes the placeholder for an answer
 NO_POSTER = "/static/poster.svg"
 POLICY = (
-    "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; "
-    "manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+    "img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; "
+    "frame-ancestors 'none'"
 )
 
 
@@ -184,7 +185,7 @@ def create_app(
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
-        """Send a policy that lets nothing load from anywhere else and no script run at all."""
+        """Send a policy that loads nothing from elsewhere and runs only this site's own script file."""
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
