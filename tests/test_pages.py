@@ -37,6 +37,7 @@ def test_pages_render(env):
         assert policy.startswith("default-src 'none'")
         # The shared filter script loads; an injected inline script still cannot run.
         assert "script-src 'self';" in policy and "unsafe" not in policy
+        assert "script-src-" not in policy  # a narrower directive would win over script-src
     assert client.get("/title/film/999").status_code == 404
     assert client.get("/run/film/nope").status_code == 404
     assert client.get("/title/music/1").status_code == 404
