@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -18,6 +19,14 @@ from curator.document import sign
 from curator.web import create_app
 from fastapi.testclient import TestClient
 from fieldkit import net
+
+SHARED_SCRIPT = re.compile(r'<script defer src="/design/app\.js\?v=[^"]*"></script>')
+
+
+def own(page: str) -> str:
+    """The page without the shared design script, the one script every page loads."""
+    return SHARED_SCRIPT.sub("", page)
+
 
 DATA = Path(__file__).parent / "data"
 KEYS = {"film": "radarr-key-0123456789abcdef", "tv": "sonarr-key-fedcba9876543210"}

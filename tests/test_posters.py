@@ -3,7 +3,7 @@
 import urllib.error
 
 import pytest
-from conftest import publish, read_now, sample
+from conftest import own, publish, read_now, sample
 from curator import arr
 
 JPEG = b"\xff\xd8\xff\xe0" + b"poster" * 40
@@ -139,7 +139,7 @@ def test_a_card_shows_its_poster_and_links_to_imdb(env):
     assert card.count('rel="noopener noreferrer"') == 2
     assert ">IMDb 3.1 on 412 votes</a>" in card
     # Nothing on the page comes from another address: the links are links, not loads.
-    assert "image.tmdb.org" not in page and "<script" not in page
+    assert "image.tmdb.org" not in page and "<script" not in own(page)
     assert client.get("/").headers["content-security-policy"].count("img-src 'self'") == 1
 
 
