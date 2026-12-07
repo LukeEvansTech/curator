@@ -2,7 +2,7 @@
 
 import json
 
-from conftest import HOSTILE, publish, sample
+from conftest import HOSTILE, own, publish, sample
 
 NEXT_WEEK = {"generated_at": "2026-11-22T08:00:00+00:00", "run_id": "run-20261122T080000-f1lm02"}
 
@@ -52,7 +52,7 @@ def test_it_asks_about_the_first_title_due_with_its_poster_and_buttons(env):
     r = client.get("/review")
     page = r.text
     assert r.headers["content-security-policy"].startswith("default-src 'none'")
-    assert "<script" not in page
+    assert "<script" not in own(page)
     assert asked(client) == ("film", 101)
     assert "Mega Gator vs. Lava Bear" in page and "Straight-to-video" in page
     assert 'src="/poster/film/101"' in page
