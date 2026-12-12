@@ -19,9 +19,10 @@ from .ingest import LOCK
 # The lists a person can go through, and the sections of a document each one holds.
 SCOPES = {"due": ("going", "needs_you"), "later": ("later",), "kept": ("kept",)}
 SCOPE_NAMES = {"due": "Due at the next run", "later": "Later", "kept": "Being kept for a year"}
-# What the list means to do with a title in each section. A pass agrees with one proposal, so
-# it stands only while the list still carries that proposal: a kept title the judge turns on is
-# asked again, and so is one proposed for deletion a second time.
+# What the list means to do with a title in each section. A pass agrees with that, so it stands
+# while the list means the same: a kept title the judge turns on is asked again, and so is one
+# the judge kept in between (`ingest` drops the pass then). The same thing proposed again with a
+# new date is not a new question.
 VERDICT = {"going": "delete", "later": "delete", "kept": "keep", "needs_you": "none"}
 MARKS = ("pass", "later")
 PASS_LABEL = {
@@ -66,19 +67,18 @@ def marks(db: DB, library: str) -> dict[int, dict]:
     return {row["item_id"]: dict(row) for row in rows}
 
 
-def stands(mark: dict | None, section: str, item: dict, document_id: int) -> str:
+def stands(mark: dict | None, section: str, document_id: int) -> str:
     """The mark that still counts for a title now listed under `section`: "pass", "later" or "".
 
     A put-off lasts for the list it was made on; the next list asks again. A pass lasts while
-    the list carries the proposal it answered: the same thing meant for the title, proposed at
-    the same moment (a proposal keeps its date from Later to due).
+    the list means the same thing for the title, however often the engines propose it afresh:
+    a person who let a title go is not asked again because its proposal lapsed and came back.
     """
     if not mark:
         return ""
     if mark["mark"] == "later":
         return "later" if mark["document_id"] == document_id else ""
-    same = VERDICT.get(mark["section"]) == VERDICT[section]
-    return "pass" if same and mark["proposed_at"] == item["proposed_at"] else ""
+    return "pass" if VERDICT.get(mark["section"]) == VERDICT[section] else ""
 
 
 def standing(view: dict, item: dict, section: str) -> str:
@@ -99,7 +99,7 @@ def standing(view: dict, item: dict, section: str) -> str:
             return ANSWER[tag]
     if not item["actions"]:
         return ""
-    return stands(view["marks"].get(item_id), section, item, view["doc_id"]) or "wait"
+    return stands(view["marks"].get(item_id), section, view["doc_id"]) or "wait"
 
 
 def still_going(view: dict) -> list[dict]:
