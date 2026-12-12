@@ -3,6 +3,7 @@
 import json
 
 from conftest import HOSTILE, own, publish, sample
+from curator.db import DB, SCHEMA
 
 NEXT_WEEK = {"generated_at": "2026-11-22T08:00:00+00:00", "run_id": "run-20261122T080000-f1lm02"}
 
@@ -129,6 +130,39 @@ def test_a_pass_answers_one_proposal_not_every_later_one(env):
     again["going"] += first["going"][1:]
     assert publish(client, "film", again).status_code == 200
     assert asked(client) == ("film", 101)
+
+
+def test_a_pass_still_answers_a_proposal_that_lapsed_and_came_back_with_a_new_date(env):
+    _, client, *_ = setup(env)
+    assert press(client, "pass").status_code == 303 and asked(client) == ("film", 102)
+    first = sample("film-v1")
+    again = {**first, "generated_at": "2026-11-29T08:00:00+00:00", "run_id": "run-2"}
+    again["going"] = [{**first["going"][0], "proposed_at": "2026-11-28T08:00:00+00:00"}]
+    again["going"] += first["going"][1:]
+    assert publish(client, "film", again).status_code == 200
+    assert asked(client) == ("film", 102)
+
+
+def test_a_pass_from_before_the_judge_kept_the_title_is_dropped_at_start(env):
+    db, client, *_ = setup(env)
+    assert press(client, "pass").status_code == 303 and asked(client) == ("film", 102)
+    mark = dict(db.one("SELECT * FROM reviews WHERE library = 'film' AND item_id = 101"))
+    first = sample("film-v1")
+    kept = {**first, "generated_at": "2026-11-22T08:00:00+00:00", "run_id": "run-2"}
+    kept["kept"] = first["kept"] + [{**first["going"][0], "actions": ["delete"]}]
+    kept["going"] = first["going"][1:]
+    assert publish(client, "film", kept).status_code == 200
+    # as an older version left it: the pass still on record after the keep
+    db.run(
+        "INSERT INTO reviews (library, item_id, mark, section, proposed_at, document_id, at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        *(
+            mark[k]
+            for k in ("library", "item_id", "mark", "section", "proposed_at", "document_id", "at")
+        ),
+    )
+    DB(db.path, SCHEMA)
+    assert db.one("SELECT 1 FROM reviews WHERE library = 'film' AND item_id = 101") is None
 
 
 def test_a_keep_from_this_week_answers_over_a_pass_and_undo_asks_again(env):

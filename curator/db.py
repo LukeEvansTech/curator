@@ -170,6 +170,28 @@ CREATE TABLE IF NOT EXISTS links (
 );
 """ + ledger.schema
 
+# A pass agreed with what the list meant for a title then. Once a later document has meant
+# otherwise (the judge kept it, or turned on a kept title) the pass is over, even if the list
+# comes back round. Going and Later both mean deletion. A verdict's `first_seen` is the
+# `generated_at` of the document that first listed it; documents sharing one are told apart by id.
+# Run when a document is taken in, and with the schema at start for passes older than this rule.
+STALE_PASSES = """
+DELETE FROM reviews WHERE mark = 'pass' AND EXISTS (
+    SELECT 1 FROM verdicts v, documents answered
+    WHERE answered.id = reviews.document_id
+    AND v.library = reviews.library AND v.item_id = reviews.item_id
+    AND (CASE WHEN v.section IN ('going', 'later') THEN 'delete' ELSE v.section END)
+     != (CASE WHEN reviews.section IN ('going', 'later') THEN 'delete' ELSE reviews.section END)
+    AND (v.first_seen > answered.generated_at OR (
+        v.first_seen = answered.generated_at AND EXISTS (
+            SELECT 1 FROM documents tied WHERE tied.library = reviews.library
+            AND tied.generated_at = answered.generated_at AND tied.id > answered.id
+        )
+    ))
+)
+"""
+SCHEMA += STALE_PASSES + ";"
+
 
 def count_rows(db: DB, sql: str, *args: object) -> int:
     """The first column of the first row, as a whole number: for `SELECT count(*)` queries."""

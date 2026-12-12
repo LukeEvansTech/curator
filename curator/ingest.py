@@ -10,7 +10,7 @@ import threading
 from typing import Any
 
 from . import document as d
-from .db import DB
+from .db import DB, STALE_PASSES
 
 # The engines' own run id rule (acting.py RUN_ID); anything else is named by the document instead.
 RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
@@ -138,6 +138,7 @@ def _record(c: sqlite3.Connection, library: str, doc_id: int, doc: dict) -> None
                 )
             else:
                 _verdict(c, library, key, at, section, item)
+    c.execute(STALE_PASSES)
 
 
 TITLE_FACTS = (

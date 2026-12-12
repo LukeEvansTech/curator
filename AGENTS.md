@@ -15,8 +15,9 @@ it; this file holds what the code does not say.
 - One at a time: `/review` asks about the first title in a list that still needs an answer
   (`review.py`; lists are `due`, `later`, `kept`). Keep and Delete instead go through
   `buttons.week`, so they are This week's own presses. A pass and a put-off change no tag and are
-  kept in `reviews`: a pass stands while the list carries the proposal it answered (same
-  intent, same `proposed_at`), a put-off for the document it was made on. A tag added from any
+  kept in `reviews`: a pass stands while the list means the same for the title (a new
+  proposal date is not a new question; a list that means otherwise drops the pass at ingest), a
+  put-off for the document it was made on. A tag added from any
   page clears the title's mark.
 - Order: once a library has 40 answers, 5 of them keeps, a review list asks about the deletions
   most likely to be kept first (`doubt.py`, a small naive Bayes over votes, score and genres,
