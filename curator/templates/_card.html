@@ -10,7 +10,7 @@
     {{ facts_row(item, out, item.title) }}
     {% if section == 'later' and item.due_at %}<small>Due {{ fkp.day(item.due_at) }}</small>{% endif %}
     {% if item.reason %}<p>{% if byline.get(item.by) %}{{ fkp.badge(byline.get(item.by)) }} {% endif %}{{ item.reason }}</p>{% endif %}
-    {% if item.overview %}<details><summary>Synopsis</summary><p>{{ item.overview }}</p></details>{% endif %}
+    {% if item.overview %}{% call fkp.fold('Synopsis') %}<p>{{ item.overview }}</p>{% endcall %}{% endif %}
     {% if st.note %}{{ fkp.status_line([('ok' if st.tone == 'kept' else 'bad' if st.tone == 'gone' else 'warn', st.note)]) }}{% endif %}
     {% if st.buttons %}
     <div class="row">
