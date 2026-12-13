@@ -27,6 +27,10 @@ it; this file holds what the code does not say.
   takes the view its page takes (`week_view`, `review.queue`, `lists.deleted`) and the pages'
   formatters, and a press goes through `review.press`. Change what a page shows in that shared
   code, never in `api.py` alone. A field once released is kept; add, do not rename.
+  The server sends the words the phone shows, with a tone (`review.badge`, `review.outlook`,
+  `review.said`, `lists.deleted_badge`); the phone words nothing itself. Each answer the phone
+  reads has a fixture in `tests/fixtures/phone/`, held equal to its route by `tests/test_phone.py`;
+  write them again there and copy them to curator-ios when an answer changes.
   `/api/v1/answers/{library}` is the one endpoint the phone does not use: the judge job reads it
   before each run (`lists.answers`), and the cluster's network policy opens that path to it by
   name, so its path must not change.
@@ -39,6 +43,21 @@ it; this file holds what the code does not say.
   latest `v*` tag: a merge to `main` deploys nothing until a tag is pushed and the pin PR merges.
 - Before pushing: `python -m pytest -q`, then black, isort, flake8, pylint, ruff and mypy with the
   configs in `.github/linters/` (super-linter runs the same).
+
+## Different from the other apps, on purpose
+
+Curator does not sweep: the engines publish to it. So, against fieldkit's `APP.md`:
+
+- **The last-success gauge is `curator_last_document_timestamp_seconds`**, when each library's
+  newest document arrived, not the ledger's last delivering run. That is what the cluster
+  alerts on: a week with no document is the fault worth waking for. The ledger holds only the
+  allow-list reads, which the Runs page and `/api/v1/status` show; `allow_refresh_ok` says whether each
+  library's latest read worked.
+- **No alerts, no mail, no Notifications tab, no `push-test`.** The engines tell Luke; this app
+  sends nothing.
+- **Commands are `serve`, `refresh` and `import`.** `refresh` is the one scheduled job, the
+  allow-list read; there is no `sweep`.
+- **Settings other than `CURATOR_*`:** `RADARR_*` and `SONARR_*`, the names the engines use.
 
 ## Review rules
 
