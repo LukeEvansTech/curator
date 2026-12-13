@@ -365,6 +365,10 @@ def create_app(
         last_document,
         gauges,
         last_success_name="last_document_timestamp_seconds",
+        # No schedule: the shared late rule sets it against the last success, which here is a
+        # document the engines send weekly, not the allow-list read this app schedules.
+        db=db,
+        ledger=ledger,
     )
 
     # --- This week ---
