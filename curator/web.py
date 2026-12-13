@@ -23,7 +23,6 @@ from fastapi.responses import (
     RedirectResponse,
     Response,
 )
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fieldkit import api as fk_api
 from fieldkit import design, guard, images, metrics, net, pages
@@ -178,7 +177,7 @@ def create_app(
     hosts = guard.allowed_hosts(s.allowed_hosts, s.public_url)
     guard.warn_if_open(hosts, setting="CURATOR_ALLOWED_HOSTS")
     app.add_middleware(guard.HostGuard, hosts=hosts)
-    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    design.static(app, HERE / "static")
     design.mount(app)
     tz = ZoneInfo(s.timezone)
     live_cache: dict[str, tuple[float, dict[str, frozenset[int]]]] = {}
@@ -839,7 +838,9 @@ def create_app(
                 data, kind = next((p for p in map(kept, POSTER_WIDTHS) if p[1]), (b"", ""))
         if not kind:
             cache = f"private, max-age={wait}" if wait else "no-store"
-            return RedirectResponse(NO_POSTER, status_code=302, headers={"Cache-Control": cache})
+            # the version in the address is what lets a browser keep the file
+            where = f"{NO_POSTER}?v={s.version}"
+            return RedirectResponse(where, status_code=302, headers={"Cache-Control": cache})
         # checked again after `wait`, at once when the service gave no answer; unchanged is a 304
         return images.response(request, data, max_age=wait, media_type=kind)
 
