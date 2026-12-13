@@ -2,6 +2,15 @@
   "items": [
     {
       "library": "tv",
+      "library_name": "TV",
+      "badge": {
+        "text": "Dry run",
+        "tone": "plain"
+      },
+      "status": {
+        "text": "Dry run: nothing was deleted.",
+        "tone": "plain"
+      },
       "id": 203,
       "title": "Bake or Bust: Lighthouse Edition",
       "year": 2021,
@@ -19,6 +28,15 @@
     },
     {
       "library": "film",
+      "library_name": "Films",
+      "badge": {
+        "text": "Deleted",
+        "tone": "bad"
+      },
+      "status": {
+        "text": "Past the recycle bin since Sun 29 Nov 2026.",
+        "tone": "bad"
+      },
       "id": 108,
       "title": "Shark Tornado 7: Final Spin",
       "year": 2022,
@@ -43,11 +61,25 @@
   "deleted_count": 1,
   "total_size": "27.9 GB",
   "recycle_days": 14,
+  "summary": "1 deleted in all, 27.9 GB. A deleted file stays in the recycle bin for 14 days.",
+  "empty": {
+    "title": "Nothing deleted",
+    "text": "No run has reported a deletion yet."
+  },
   "count": 2,
   "truncated": false,
   "rows": [
     {
       "library": "tv",
+      "library_name": "TV",
+      "badge": {
+        "text": "Dry run",
+        "tone": "plain"
+      },
+      "status": {
+        "text": "Dry run: nothing was deleted.",
+        "tone": "plain"
+      },
       "id": 203,
       "title": "Bake or Bust: Lighthouse Edition",
       "year": 2021,
@@ -65,6 +97,15 @@
     },
     {
       "library": "film",
+      "library_name": "Films",
+      "badge": {
+        "text": "Deleted",
+        "tone": "bad"
+      },
+      "status": {
+        "text": "Past the recycle bin since Sun 29 Nov 2026.",
+        "tone": "bad"
+      },
       "id": 108,
       "title": "Shark Tornado 7: Final Spin",
       "year": 2022,

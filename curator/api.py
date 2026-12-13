@@ -53,13 +53,20 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
                 out.append(("unmark", "Undo", "quiet"))
         else:
             out = [(action, label, action) for action, label in base]
-        return [{"action": a, "label": label, "look": look} for a, label, look in out]
+        goes = section == "going" and stand != "keep"
+        return [
+            {"action": a, "label": label, "look": look, **review.said(a, section, goes)}
+            for a, label, look in out
+        ]
 
     def item(view: dict, entry: dict, section: str) -> dict[str, Any]:
         library, item_id = view["library"], entry["id"]
         stand = review.standing(view, entry, section)
         state = card_state(view, entry, section)
         due = entry.get("due_at") or ""
+        doc = view["doc"]
+        # Only a Keep holds a title back: a pass or a put-off leaves it to the run.
+        goes = section == "going" and stand != "keep"
         deletes = review.VERDICT[section] == "delete"
         alike = (view.get("likely") or {}).get(item_id, {}).get("alike") if deletes else None
         return {
@@ -84,10 +91,14 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
             "due_at": due,
             "due_day": day(due) if due else "",
             "stand": stand,
+            "answered": stand in review.ANSWERED,
+            "badge": review.badge(stand, section, goes),
+            "standing": review.outlook(
+                stand, section, goes, doc["mode"] != "act", day(doc.get("next_run_at")), state
+            ),
             "note": state.get("note", ""),
             "tone": state.get("tone", ""),
-            # Only a Keep holds a title back: a pass or a put-off leaves it to the run.
-            "goes": section == "going" and stand != "keep",
+            "goes": goes,
             "buttons": offers(view, entry, section, stand),
             "poster": f"/poster/{library}/{item_id}",
             "page": f"/title/{library}/{item_id}",
@@ -107,6 +118,16 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
             "next_run_day": "",
             "cap": 0,
             "cap_text": "",
+            # The words This week shows: the heading over what goes, the day under its count,
+            # when the list was published, and the line under each list's heading.
+            "going_name": "Going",
+            "run_note": "",
+            "published_note": "",
+            "notes": {},
+            "empty": {
+                "title": "No list yet",
+                "text": f"The next weekly run publishes one for {names[library]}.",
+            },
             "going_count": 0,
             "going_size": gb(0),
             "kept_by_you": 0,
@@ -125,6 +146,14 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
             next_run_day=day(doc.get("next_run_at")),
             cap=doc.get("cap") or 0,
             cap_text=shown["cap_text"](doc.get("cap") or 0),
+            going_name="Going" if doc["mode"] == "act" else "Would go",
+            run_note=f"on {day(doc.get('next_run_at'))}" if doc.get("next_run_at") else "",
+            published_note=f"Published {when(doc['generated_at'])}.",
+            notes={
+                "going": review.NOTES["going" if view["going"] else "going_empty"],
+                "needs_you": review.NOTES["needs_you"],
+                "later": review.NOTES["later"],
+            },
             going_count=len(view["going"]),
             going_size=shown["total_gb"](view["going"]),
             kept_by_you=len(doc["going"]) - len(view["going"]),
@@ -156,14 +185,36 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         scope = scope if scope in review.SCOPES else "due"
         seen = views()
         entries = review.queue(seen, scope)
+        counts = review.tally(entries)
+        listed = {e["library"] for e in entries}
+        scopes = []
+        for name in review.SCOPES:
+            said, left = review.SCOPE_NAMES[name], review.left(seen, name)
+            label = f"{said}, {left} left" if left else said
+            scopes.append({"scope": name, "name": said, "left": left, "label": label})
         return {
             "scope": scope,
             "name": review.SCOPE_NAMES[scope],
-            "scopes": [
-                {"scope": name, "name": review.SCOPE_NAMES[name], "left": review.left(seen, name)}
-                for name in review.SCOPES
+            "scopes": scopes,
+            **counts,
+            "tally_text": review.tally_text(counts),
+            # Said in place of the titles still to answer, once there are none.
+            "done": (
+                "Every title on this list has an answer."
+                if entries and counts["answered"] == counts["total"]
+                else ""
+            ),
+            "empty": {
+                "title": "Nothing on this list",
+                "text": f"{review.SCOPE_NAMES[scope]} holds no titles this week.",
+            },
+            # The notices of each library the list holds titles of, in one list, naming it.
+            "list_notices": [
+                {**notice, "lead": f"{names[lib]}: {notice['lead']}"}
+                for lib, view in seen.items()
+                if lib in listed
+                for notice in lists.notices(view, when)
             ],
-            **review.tally(entries),
             "tokens": {library: view.get("token", "") for library, view in seen.items()},
             "unread": [lib for lib, view in seen.items() if view["doc"] and view["live"] is None],
             # A dry run deletes nothing, and a list may be old or unread: said here as on the page.
@@ -232,9 +283,12 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         rows = []
         for row in found["rows"]:
             name, item_id = row["library"], row["item_id"]
+            until = day(row["bin_until"]) if row["bin_until"] else ""
             rows.append(
                 {
                     "library": name,
+                    "library_name": names[name],
+                    **lists.deleted_words(row, until),
                     "id": item_id,
                     "title": row["title"],
                     "year": row["year"],
@@ -245,7 +299,7 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
                     "reason": row["reason"],
                     "dry_run": row["kind"] != "deleted",
                     "in_bin": row["in_bin"],
-                    "bin_until_day": day(row["bin_until"]) if row["bin_until"] else "",
+                    "bin_until_day": until,
                     "imdb_url": shown["imdb_link"](
                         links[name].get(item_id, ""), row["title"], row["year"]
                     ),
@@ -260,6 +314,18 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
             "deleted_count": found["deleted_n"],
             "total_size": gb(found["total"]),
             "recycle_days": found["recycle_days"],
+            "summary": (
+                f"{found['deleted_n']} deleted in all, {gb(found['total'])}. A deleted file"
+                f" stays in the recycle bin for {found['recycle_days']} days."
+            ),
+            "empty": {
+                "title": "Nothing deleted",
+                "text": (
+                    f"No run has reported a deletion for {names[lib]} yet."
+                    if lib
+                    else "No run has reported a deletion yet."
+                ),
+            },
             # The same list under the names the first phone app reads. Remove them once no
             # installed app decodes them.
             "pages": found["pages"],

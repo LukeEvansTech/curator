@@ -228,6 +228,7 @@ def create_app(
         names=NAMES,
         service=SERVICE,
         byline=BYLINE,
+        list_notes=review.NOTES,
         cost=cost,
         imdb_link=imdb_link,
         library_notices=lambda view: lists.notices(view, when),

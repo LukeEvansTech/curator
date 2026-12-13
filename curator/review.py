@@ -9,7 +9,7 @@ title left to go goes at the run whether or not anybody looked at it.
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Any, Callable
 
 from . import buttons
 from .arr import TAG_DELETE, TAG_KEEP, TagClient
@@ -38,6 +38,14 @@ PASS_DONE = {
     "needs_you": "Left alone",
 }
 LATER = ("later", "Decide later")
+ANSWERED = ("keep", "delete", "pass")  # the stands that are answers; the rest still wait
+# The line under each list's heading on This week, on the page and on the phone.
+NOTES = {
+    "going": "Leave a title alone and the next run deletes it. Keep protects it for good.",
+    "going_empty": "Nothing is due at the next run.",
+    "needs_you": "Nothing happens to these until somebody decides.",
+    "later": "Not yet due, or held back by the cap. A later run takes them, largest first.",
+}
 ANSWER = {TAG_KEEP: "keep", TAG_DELETE: "delete"}  # a decision tag, as an answer here
 
 
@@ -213,6 +221,72 @@ def press(
         repeat = (tap is None) if action == "undo" else landed
         if exc.status != 409 or not repeat:
             raise
+
+
+def pass_tone(section: str, goes: bool) -> str:
+    """How a pass reads: bad news while the title still goes, good on the kept list."""
+    return "bad" if goes else "ok" if section == "kept" else "plain"
+
+
+def badge(stand: str, section: str, goes: bool) -> dict[str, str] | None:
+    """The word a poster carries once a title has an answer, with its tone; None while it
+    waits. Kept is good news, whatever still goes is bad, put off is still undecided."""
+    found = {
+        "keep": ("Kept", "ok"),
+        "delete": ("Delete", "bad"),
+        "pass": (PASS_DONE.get(section, ""), pass_tone(section, goes)),
+        "later": ("Later", "warn"),
+        "sent": ("Sent", "plain"),
+    }.get(stand)
+    return {"text": found[0], "tone": found[1]} if found else None
+
+
+def said(action: str, section: str, goes: bool) -> dict[str, Any]:
+    """What pressing a button is called once done, for the line that offers to undo it.
+    `answers` is true for a press that answers the title, so a list being worked through moves
+    on."""
+    text, tone = {
+        "keep": ("Kept", "ok"),
+        "delete": ("Marked for deletion", "bad"),
+        "later": ("Put off", "warn"),
+        "pass": (PASS_DONE.get(section, ""), pass_tone(section, goes)),
+    }.get(action, ("", "plain"))
+    return {"answers": bool(text), "said": text, "said_tone": tone}
+
+
+def outlook(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    stand: str, section: str, goes: bool, rehearsal: bool, run_day: str, state: dict
+) -> dict[str, str] | None:
+    """What happens to a title as things stand: the one line most likely to catch a person
+    out. `state` is its card's note and tone."""
+    if goes:
+        verb = "would go" if rehearsal else "goes"
+        lead = {
+            "pass": f"{PASS_DONE.get(section, '')}: {verb}",
+            "later": f"Put off: still {verb}",
+            "sent": f"Sent, not shown yet: still {verb}",
+        }.get(stand, verb.capitalize())
+        return {"text": f"{lead} on {run_day}." if run_day else f"{lead}.", "tone": "bad"}
+    if state.get("note"):
+        tone = {"kept": "ok", "gone": "bad"}.get(state.get("tone", ""), "plain")
+        return {"text": state["note"], "tone": tone}
+    if section == "needs_you":
+        return {"text": "Nothing happens to this until somebody decides.", "tone": "warn"}
+    return None
+
+
+def tally_text(counts: dict[str, int]) -> str:
+    """A list's standing in one line, worded as the page's own tally is."""
+    parts = [f"{counts['total'] - counts['answered']} of {counts['total']} to answer"]
+    if counts["keep"]:
+        parts.append(f"{counts['keep']} kept")
+    if counts["pass"]:
+        parts.append(f"{counts['pass']} left as listed")
+    if counts["put_off"]:
+        parts.append(f"{counts['put_off']} put off")
+    if counts["delete"]:
+        parts.append(f"{counts['delete']} marked for deletion")
+    return " · ".join(parts)
 
 
 def tally(entries: list[dict]) -> dict[str, int]:

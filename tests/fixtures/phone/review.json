@@ -5,17 +5,20 @@
     {
       "scope": "due",
       "name": "Due at the next run",
-      "left": 6
+      "left": 6,
+      "label": "Due at the next run, 6 left"
     },
     {
       "scope": "later",
       "name": "Later",
-      "left": 1
+      "left": 1,
+      "label": "Later, 1 left"
     },
     {
       "scope": "kept",
       "name": "Being kept for a year",
-      "left": 2
+      "left": 2,
+      "label": "Being kept for a year, 2 left"
     }
   ],
   "keep": 0,
@@ -25,6 +28,38 @@
   "put_off": 0,
   "sent": 0,
   "answered": 0,
+  "tally_text": "6 of 6 to answer",
+  "done": "",
+  "empty": {
+    "title": "Nothing on this list",
+    "text": "Due at the next run holds no titles this week."
+  },
+  "list_notices": [
+    {
+      "tone": "bad",
+      "lead": "Films: This list is old.",
+      "text": "No document has arrived since Sun 15 Nov 2026, 08:00. Check the run on Ops.",
+      "points": []
+    },
+    {
+      "tone": "",
+      "lead": "TV: Dry run.",
+      "text": "Nothing is deleted yet; the buttons still set real tags.",
+      "points": []
+    },
+    {
+      "tone": "bad",
+      "lead": "TV: This list is old.",
+      "text": "No document has arrived since Sun 15 Nov 2026, 08:00. Check the run on Ops.",
+      "points": []
+    },
+    {
+      "tone": "",
+      "lead": "TV: The last run was blocked, so it deleted nothing.",
+      "text": "",
+      "points": ["the play history was incomplete for 3 series"]
+    }
+  ],
   "tokens": {
     "film": "form-token",
     "tv": "form-token"
@@ -80,6 +115,12 @@
       "due_at": "2026-11-14T08:00:00+00:00",
       "due_day": "Sat 14 Nov 2026",
       "stand": "wait",
+      "answered": false,
+      "badge": null,
+      "standing": {
+        "text": "Goes on Sun 22 Nov 2026.",
+        "tone": "bad"
+      },
       "note": "",
       "tone": "",
       "goes": true,
@@ -87,17 +128,26 @@
         {
           "action": "keep",
           "label": "Keep",
-          "look": "keep"
+          "look": "keep",
+          "answers": true,
+          "said": "Kept",
+          "said_tone": "ok"
         },
         {
           "action": "pass",
           "label": "Let it go",
-          "look": "delete"
+          "look": "delete",
+          "answers": true,
+          "said": "Left to go",
+          "said_tone": "bad"
         },
         {
           "action": "later",
           "label": "Decide later",
-          "look": "quiet"
+          "look": "quiet",
+          "answers": true,
+          "said": "Put off",
+          "said_tone": "warn"
         }
       ],
       "poster": "/poster/film/101",
@@ -121,6 +171,12 @@
       "due_at": "2026-11-14T08:00:00+00:00",
       "due_day": "Sat 14 Nov 2026",
       "stand": "wait",
+      "answered": false,
+      "badge": null,
+      "standing": {
+        "text": "Goes on Sun 22 Nov 2026.",
+        "tone": "bad"
+      },
       "note": "",
       "tone": "",
       "goes": true,
@@ -128,17 +184,26 @@
         {
           "action": "keep",
           "label": "Keep",
-          "look": "keep"
+          "look": "keep",
+          "answers": true,
+          "said": "Kept",
+          "said_tone": "ok"
         },
         {
           "action": "pass",
           "label": "Let it go",
-          "look": "delete"
+          "look": "delete",
+          "answers": true,
+          "said": "Left to go",
+          "said_tone": "bad"
         },
         {
           "action": "later",
           "label": "Decide later",
-          "look": "quiet"
+          "look": "quiet",
+          "answers": true,
+          "said": "Put off",
+          "said_tone": "warn"
         }
       ],
       "poster": "/poster/film/102",
@@ -162,6 +227,12 @@
       "due_at": "2026-11-14T08:00:00+00:00",
       "due_day": "Sat 14 Nov 2026",
       "stand": "wait",
+      "answered": false,
+      "badge": null,
+      "standing": {
+        "text": "Goes on Sun 22 Nov 2026.",
+        "tone": "bad"
+      },
       "note": "",
       "tone": "",
       "goes": true,
@@ -169,17 +240,26 @@
         {
           "action": "keep",
           "label": "Keep",
-          "look": "keep"
+          "look": "keep",
+          "answers": true,
+          "said": "Kept",
+          "said_tone": "ok"
         },
         {
           "action": "pass",
           "label": "Let it go",
-          "look": "delete"
+          "look": "delete",
+          "answers": true,
+          "said": "Left to go",
+          "said_tone": "bad"
         },
         {
           "action": "later",
           "label": "Decide later",
-          "look": "quiet"
+          "look": "quiet",
+          "answers": true,
+          "said": "Put off",
+          "said_tone": "warn"
         }
       ],
       "poster": "/poster/film/103",
@@ -203,6 +283,12 @@
       "due_at": "2026-11-14T08:00:00+00:00",
       "due_day": "Sat 14 Nov 2026",
       "stand": "wait",
+      "answered": false,
+      "badge": null,
+      "standing": {
+        "text": "Nothing happens to this until somebody decides.",
+        "tone": "warn"
+      },
       "note": "",
       "tone": "",
       "goes": false,
@@ -210,22 +296,34 @@
         {
           "action": "keep",
           "label": "Keep",
-          "look": "keep"
+          "look": "keep",
+          "answers": true,
+          "said": "Kept",
+          "said_tone": "ok"
         },
         {
           "action": "delete",
           "label": "Delete instead",
-          "look": "delete"
+          "look": "delete",
+          "answers": true,
+          "said": "Marked for deletion",
+          "said_tone": "bad"
         },
         {
           "action": "pass",
           "label": "Leave it",
-          "look": "plain"
+          "look": "plain",
+          "answers": true,
+          "said": "Left alone",
+          "said_tone": "plain"
         },
         {
           "action": "later",
           "label": "Decide later",
-          "look": "quiet"
+          "look": "quiet",
+          "answers": true,
+          "said": "Put off",
+          "said_tone": "warn"
         }
       ],
       "poster": "/poster/film/106",
@@ -249,6 +347,12 @@
       "due_at": "2026-11-14T08:00:00+00:00",
       "due_day": "Sat 14 Nov 2026",
       "stand": "wait",
+      "answered": false,
+      "badge": null,
+      "standing": {
+        "text": "Nothing happens to this until somebody decides.",
+        "tone": "warn"
+      },
       "note": "",
       "tone": "",
       "goes": false,
@@ -256,17 +360,26 @@
         {
           "action": "keep",
           "label": "Keep",
-          "look": "keep"
+          "look": "keep",
+          "answers": true,
+          "said": "Kept",
+          "said_tone": "ok"
         },
         {
           "action": "pass",
           "label": "Leave it",
-          "look": "plain"
+          "look": "plain",
+          "answers": true,
+          "said": "Left alone",
+          "said_tone": "plain"
         },
         {
           "action": "later",
           "label": "Decide later",
-          "look": "quiet"
+          "look": "quiet",
+          "answers": true,
+          "said": "Put off",
+          "said_tone": "warn"
         }
       ],
       "poster": "/poster/film/107",
@@ -290,6 +403,12 @@
       "due_at": "2026-11-14T08:00:00+00:00",
       "due_day": "Sat 14 Nov 2026",
       "stand": "wait",
+      "answered": false,
+      "badge": null,
+      "standing": {
+        "text": "Would go on Sun 22 Nov 2026.",
+        "tone": "bad"
+      },
       "note": "",
       "tone": "",
       "goes": true,
@@ -297,17 +416,26 @@
         {
           "action": "keep",
           "label": "Keep",
-          "look": "keep"
+          "look": "keep",
+          "answers": true,
+          "said": "Kept",
+          "said_tone": "ok"
         },
         {
           "action": "pass",
           "label": "Let it go",
-          "look": "delete"
+          "look": "delete",
+          "answers": true,
+          "said": "Left to go",
+          "said_tone": "bad"
         },
         {
           "action": "later",
           "label": "Decide later",
-          "look": "quiet"
+          "look": "quiet",
+          "answers": true,
+          "said": "Put off",
+          "said_tone": "warn"
         }
       ],
       "poster": "/poster/tv/201",

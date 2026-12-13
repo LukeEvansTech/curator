@@ -1,6 +1,7 @@
 """The JSON API says what the pages say, and its one write is the pages' own press."""
 
 from conftest import HOSTILE, publish, read_now, sample
+from curator import lists, review
 from curator.web import cap_text
 from fieldkit import pages
 
@@ -334,3 +335,29 @@ def test_only_configured_hosts_are_answered(tmp_path, monkeypatch):
 def test_the_cap_names_what_it_counts():
     assert cap_text(20) == "at most 20 titles a run"
     assert cap_text(1) == "at most 1 title a run"
+
+
+def test_the_words_a_phone_shows_are_the_servers():
+    assert review.badge("wait", "going", True) is None
+    assert review.badge("keep", "going", False) == {"text": "Kept", "tone": "ok"}
+    assert review.badge("pass", "going", True) == {"text": "Left to go", "tone": "bad"}
+    assert review.badge("pass", "kept", False) == {"text": "Left for the year", "tone": "ok"}
+    assert review.said("pass", "needs_you", False)["said"] == "Left alone"
+    assert review.said("undo", "going", True)["answers"] is False
+    day = "Sun 22 Nov 2026"
+    assert review.outlook("later", "going", True, True, day, {}) == {
+        "text": f"Put off: still would go on {day}.",
+        "tone": "bad",
+    }
+    assert review.outlook("wait", "going", True, False, "", {})["text"] == "Goes."
+    kept = {"note": "Kept by you.", "tone": "kept"}
+    assert review.outlook("keep", "going", False, False, day, kept)["tone"] == "ok"
+    assert review.outlook("wait", "later", False, False, day, {}) is None
+    counts = {"total": 9, "answered": 5, "keep": 2, "pass": 2, "delete": 1, "put_off": 1}
+    assert review.tally_text(counts) == (
+        "4 of 9 to answer · 2 kept · 2 left as listed · 1 put off · 1 marked for deletion"
+    )
+    assert review.said("delete", "kept", False)["said"] == "Marked for deletion"
+    binned = lists.deleted_words({"kind": "deleted", "in_bin": True}, day)
+    assert (binned["badge"]["text"], binned["status"]["tone"]) == ("In bin", "bad")
+    assert lists.deleted_words({"kind": "dry", "in_bin": False}, day)["badge"]["tone"] == "plain"

@@ -86,6 +86,23 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
     }
 
 
+def deleted_words(row: dict, until_day: str) -> dict[str, dict[str, str]]:
+    """A deleted title's badge and the line that says whether it can still be had back.
+    `until_day` is the day its recycle bin ends, as shown."""
+    if row["kind"] != "deleted":
+        return {
+            "badge": {"text": "Dry run", "tone": "plain"},
+            "status": {"text": "Dry run: nothing was deleted.", "tone": "plain"},
+        }
+    if row["in_bin"]:
+        text = f"In the recycle bin until {until_day}. The website says how to restore it."
+        return {"badge": {"text": "In bin", "tone": "bad"}, "status": {"text": text, "tone": "bad"}}
+    return {
+        "badge": {"text": "Deleted", "tone": "bad"},
+        "status": {"text": f"Past the recycle bin since {until_day}.", "tone": "bad"},
+    }
+
+
 # The most answers given, a list each: the judge is shown fewer, and the reply stays small.
 ANSWERS_MOST = 500
 
