@@ -118,16 +118,16 @@ def test_a_malformed_float_stops_the_app_at_start(load, name):
         load(**{name: "cheap"})
 
 
-def test_an_empty_string_with_a_non_empty_default_stays_empty(load):
-    # The app's own reading: set-but-empty is not "unset" for these four.
+def test_an_empty_string_is_unset_for_what_every_app_has(load):
+    # The shared reading: set but empty takes the default. The schedule is the app's own.
     s = load(
         CURATOR_DATA="",
         CURATOR_TZ="",
         APP_VERSION="",
         CURATOR_ALLOW_SCHEDULE="",
     )
-    assert s.data_dir.as_posix() == "."
-    assert (s.timezone, s.version, s.allow_schedule) == ("", "", "")
+    assert s.data_dir.as_posix() == "data"
+    assert (s.timezone, s.version, s.allow_schedule) == ("Europe/London", "0.0.0-dev", "")
 
 
 def test_an_empty_string_for_an_empty_default_is_empty(load):
@@ -146,25 +146,14 @@ def test_an_unusable_data_dir_stops_the_app_at_start(load, tmp_path):
         load(CURATOR_DATA=str(tmp_path / "file" / "sub"))
 
 
-def test_an_empty_data_dir_creates_nothing_when_data_is_a_file(load, tmp_path):
-    (tmp_path / "data").write_text("x")
-    s = load(CURATOR_DATA="")
-    assert s.data_dir.as_posix() == "."
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["data"]
-    assert (tmp_path / "data").is_file()
+def test_a_non_numeric_smtp_port_stops_the_app_at_start(load):
+    # Read by the shared settings, though this app sends no mail.
+    with pytest.raises(ValueError):
+        load(CURATOR_SMTP_PORT="abc")
 
 
-def test_a_non_numeric_smtp_port_is_ignored(load):
-    assert load(CURATOR_SMTP_PORT="abc") == load()
-
-
-def test_variables_the_app_never_read_change_nothing(load):
-    base = load()
-    other = load(
-        CURATOR_SMTP_HOST="mail.example",
-        APPRISE_URLS="json://secret@example",
-    )
-    assert other == base
+def test_alert_channels_are_not_in_the_repr(load):
+    assert "secret" not in repr(load(APPRISE_URLS="json://secret@example"))
 
 
 def test_a_secret_is_not_in_the_repr(load):
