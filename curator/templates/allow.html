@@ -18,9 +18,9 @@
       <input type="hidden" name="id" value="{{ r.id }}">
       <input type="hidden" name="back" value="{{ back }}">
       {% if r.mine %}
-      <input type="hidden" name="action" value="remove"><button type="submit" class="btn">{{ 'Remove cleanup-keep' if r.why | reject('equalto', 'cleanup-keep') | list else 'Remove from allow list' }}</button>
+      <input type="hidden" name="action" value="remove">{{ fkp.button('Remove cleanup-keep' if r.why | reject('equalto', 'cleanup-keep') | list else 'Remove from allow list') }}
       {% else %}
-      <input type="hidden" name="action" value="add"><button type="submit" class="btn">{{ 'Keep forever' if r.why else 'Add to allow list' }}</button>
+      <input type="hidden" name="action" value="add">{{ fkp.button('Keep forever' if r.why else 'Add to allow list') }}
       {% endif %}
     </form>
     {% endif %}
@@ -78,5 +78,5 @@
 <div class="panel">{% if counts.film or counts.tv %}{{ fkp.empty("Nothing on the allow list matches.", "Clear the search, or look in Add a title.") }}{% else %}{{ fkp.empty("The libraries have not been read yet.", "Read them now from Ops.", "Ops", "/ops") }}{% endif %}</div>
 {% endif %}
 {% endif %}
-<form method="post" action="/runs/now"><button type="submit" class="btn">Read the libraries again</button></form>
+<form method="post" action="/runs/now">{{ fkp.button("Read the libraries again") }}</form>
 {% endblock %}
