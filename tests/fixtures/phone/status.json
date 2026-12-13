@@ -34,12 +34,12 @@
   },
   "last_success_at": "2026-11-16T06:23:02Z",
   "next_run_at": "2026-11-16T12:23:00Z",
-  "title": "Last run succeeded",
+  "title": "Last read succeeded",
   "tone": "ok",
   "note": null,
   "lines": [
     {
-      "label": "Last run",
+      "label": "Last read",
       "value": "Succeeded",
       "at": "2026-11-16T06:23:02Z",
       "tone": "ok"
@@ -51,7 +51,7 @@
       "tone": "plain"
     },
     {
-      "label": "Next run",
+      "label": "Next read",
       "value": null,
       "at": "2026-11-16T12:23:00Z",
       "tone": "plain"
