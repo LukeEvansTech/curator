@@ -37,7 +37,11 @@ READ = {
     "last_success_at": "2026-11-16T06:23:02Z",
     "next_run_at": "2026-11-16T12:23:00Z",
 }
-LINES = {"Last run": "finished_at", "Last delivered": "last_success_at", "Next run": "next_run_at"}
+LINES = {
+    "Last read": "finished_at",
+    "Last delivered": "last_success_at",
+    "Next read": "next_run_at",
+}
 
 
 def timeless(answer):
