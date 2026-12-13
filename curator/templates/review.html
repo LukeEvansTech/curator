@@ -11,7 +11,7 @@
   <input type="hidden" name="id" value="{{ last.item.id }}">
   <input type="hidden" name="token" value="{{ last.token }}">
   <input type="hidden" name="scope" value="{{ scope }}">
-  <button type="submit" name="action" value="{{ last.undo }}" class="btn">Undo</button>
+  {{ fkp.button("Undo", name="action", value=last.undo) }}
   {% endif %}
 </div></div></form>
 {% endmacro %}
@@ -46,7 +46,7 @@
     <input type="hidden" name="scope" value="{{ scope }}">
     <div class="row">
     {% for row in (now.main, now.second) %}{% for action, label, look in row %}
-    <button type="submit" name="action" value="{{ action }}" class="btn">{{ label }}</button>
+    {{ fkp.button(label, name="action", value=action) }}
     {% endfor %}{% endfor %}
     </div>
   </form>
@@ -73,7 +73,7 @@
 {% if put_off %}
 <form method="post" action="/review/again">
   <input type="hidden" name="scope" value="{{ scope }}">
-  <button type="submit" class="btn">Go through the {{ put_off }} put off</button>
+  {{ fkp.button("Go through the " ~ put_off ~ " put off") }}
 </form>
 {% if scope != 'kept' %}<p class="muted">Putting a title off does not hold it back. A run still takes it when it is due, unless it is kept.</p>{% endif %}
 {% endif %}

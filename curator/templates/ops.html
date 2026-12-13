@@ -17,7 +17,7 @@
   </dl></div>
 </section>
 {% endfor %}
-<form method="post" action="/runs/now"><button class="btn primary" type="submit" {{ 'disabled' if running }}>{{ 'Reading the allow list…' if running else 'Read the allow list now' }}</button></form>
+<form method="post" action="/runs/now">{{ fkp.button('Reading the allow list…' if running else 'Read the allow list now', 'primary', disabled=running) }}</form>
 <p class="muted">Each read, and when the next one is due, is on <a href="/runs">Runs</a>.{% if not public_url %} No public URL is set.{% endif %}</p>
 
 <section class="panel">
