@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fieldkit.config import env_float, env_int, env_str
+from fieldkit.config import Common, env_float, env_int, env_str
 
 
 def _env(name: str, default: str = "") -> str:
@@ -15,12 +15,11 @@ def _env(name: str, default: str = "") -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    data_dir: Path = field(default_factory=lambda: Path(_env("CURATOR_DATA", "data")))
-    public_url: str = field(default_factory=lambda: _env("CURATOR_PUBLIC_URL").rstrip("/"))
+    # What every app has: data directory, public address, time zone, version.
+    common: Common = field(default_factory=lambda: Common.load("CURATOR"))
     # Extra names the app answers to besides the public URL's, comma-separated: the in-cluster
     # service name the judges post to. With neither set, any Host is answered.
     allowed_hosts: str = field(default_factory=lambda: _env("CURATOR_ALLOWED_HOSTS"))
-    timezone: str = field(default_factory=lambda: _env("CURATOR_TZ", "Europe/London"))
     # Where the app reaches the two services' APIs (in-cluster URLs on the cluster).
     radarr_url: str = field(default_factory=lambda: env_str("RADARR_URL").rstrip("/"))
     radarr_key: str = field(repr=False, default_factory=lambda: env_str("RADARR_API_KEY"))
@@ -43,12 +42,31 @@ class Settings:
     max_publish_bytes: int = field(
         default_factory=lambda: env_int("CURATOR_MAX_PUBLISH_BYTES", 16 * 1024 * 1024)
     )
-    version: str = field(default_factory=lambda: _env("APP_VERSION", "0.0.0-dev"))
+
+    @property
+    def data_dir(self) -> Path:
+        """Where the database and the posters are kept."""
+        return self.common.data_dir
+
+    @property
+    def public_url(self) -> str:
+        """The address a browser reaches the app at, or empty."""
+        return self.common.public_url
+
+    @property
+    def timezone(self) -> str:
+        """The time zone the pages and the schedule use."""
+        return self.common.timezone
+
+    @property
+    def version(self) -> str:
+        """The release this is."""
+        return self.common.version
 
     @property
     def db_path(self) -> Path:
         """The SQLite file, inside the data directory."""
-        return self.data_dir / "curator.db"
+        return self.common.db_path
 
     def key(self, library: str) -> str:
         """The API key a library's documents are signed with: the service's own."""
@@ -60,11 +78,9 @@ class Settings:
 
     def link(self, path: str) -> str:
         """An absolute link when a public URL is set, else the path."""
-        return f"{self.public_url}{path}" if self.public_url else path
+        return self.common.link(path)
 
 
 def load() -> Settings:
-    """Read the settings and make the data directory."""
-    s = Settings()
-    s.data_dir.mkdir(parents=True, exist_ok=True)
-    return s
+    """Read the settings and make the data directory (``Common.load`` makes it)."""
+    return Settings()
