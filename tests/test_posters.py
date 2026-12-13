@@ -89,7 +89,7 @@ def test_the_two_widths_are_kept_apart_and_no_other_is_asked_for(env):
 def test_a_title_with_no_poster_gets_the_placeholder_for_an_hour(env):
     s, _, client, _, tv = env
     r = client.get("/poster/tv/202", follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == "/static/poster.svg"
+    assert r.status_code == 302 and r.headers["location"] == "/static/poster.svg?v=0.0.0-dev"
     assert r.headers["cache-control"] == "private, max-age=3600"
     assert asked(tv) == ["/api/v3/mediacover/202/poster-250.jpg"]
     assert not (s.data_dir / "posters").exists()
