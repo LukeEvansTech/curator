@@ -30,7 +30,10 @@ def test_a_poster_is_fetched_once_then_served_from_the_volume(env):
     first = client.get("/poster/film/101")
     assert first.status_code == 200 and first.content == JPEG
     assert first.headers["content-type"] == "image/jpeg"
-    assert first.headers["cache-control"] == "private, max-age=604800"
+    assert first.headers["cache-control"] == "private, max-age=604800, must-revalidate"
+    # a browser that still holds it is told so, with no bytes
+    again = client.get("/poster/film/101", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304 and again.content == b""
     assert first.headers["x-content-type-options"] == "nosniff"
     assert (s.data_dir / "posters" / "film" / "101-250").read_bytes() == JPEG
     assert client.get("/poster/film/101").content == JPEG
@@ -54,7 +57,7 @@ def test_a_title_gone_from_the_service_shows_the_width_that_was_kept(env):
     del film.posters[101]
     large = client.get("/poster/film/101?w=500", follow_redirects=False)
     assert large.status_code == 200 and large.content == JPEG
-    assert large.headers["cache-control"] == "private, max-age=3600"
+    assert large.headers["cache-control"] == "private, max-age=3600, must-revalidate"
 
 
 def test_a_poster_cut_short_on_the_way_is_not_kept(env):
