@@ -3,6 +3,8 @@
 Review pages for the weekly Radarr and Sonarr cleanup. `README.md` covers what it does and how to run
 it; this file holds what the code does not say.
 
+Unlike the other apps it runs no sweep and sends no alert: see "Different from the other apps".
+
 - Phase 1: the engines (planner, judge, executor) still run elsewhere as scheduled jobs. Their
   `report` step POSTs a signed review document per library to `/publish/{library}`; this app keeps
   every one and draws the pages from them. The contract is the engine's `review.py` (`build`,
@@ -44,20 +46,23 @@ it; this file holds what the code does not say.
 - Before pushing: `python -m pytest -q`, then black, isort, flake8, pylint, ruff and mypy with the
   configs in `.github/linters/` (super-linter runs the same).
 
-## Different from the other apps, on purpose
+## Different from the other apps
 
-Curator does not sweep: the engines publish to it. So, against fieldkit's `APP.md`:
+Curator does not sweep and sends nothing: the engines publish to it and tell Luke themselves.
+fieldkit's `APP.md` ("An app that does less, or more") allows an app that sends no alert, and a
+run command named for what it does (`refresh`, the allow-list read; the Runs page calls it a
+read). Two things it does not cover are on purpose:
 
 - **The last-success gauge is `curator_last_document_timestamp_seconds`**, when each library's
   newest document arrived, not the ledger's last delivering run. That is what the cluster
   alerts on: a week with no document is the fault worth waking for. The ledger holds only the
-  allow-list reads, which the Runs page and `/api/v1/status` show; `allow_refresh_ok` says whether each
-  library's latest read worked.
-- **No alerts, no mail, no Notifications tab, no `push-test`.** The engines tell Luke; this app
-  sends nothing.
-- **Commands are `serve`, `refresh` and `import`.** `refresh` is the one scheduled job, the
-  allow-list read; there is no `sweep`.
-- **Settings other than `CURATOR_*`:** `RADARR_*` and `SONARR_*`, the names the engines use.
+  allow-list reads, which the Runs page and `/api/v1/status` show; `allow_refresh_ok` says
+  whether each library's latest read worked.
+- **`metrics.mount` is given no schedule**, so `/metrics` has no
+  `fieldkit_schedule_interval_seconds`. The shared late rule sets that interval against the
+  last success; here that would be the six-hour read against a weekly document.
+
+Settings other than `CURATOR_*` are `RADARR_*` and `SONARR_*`, the names the engines use.
 
 ## Review rules
 
