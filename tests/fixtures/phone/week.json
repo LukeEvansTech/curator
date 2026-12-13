@@ -1,0 +1,382 @@
+{
+  "version": "0.0.0-dev",
+  "review_left": 6,
+  "libraries": [
+    {
+      "library": "film",
+      "name": "Films",
+      "service": "Radarr",
+      "published": true,
+      "generated_at": "2026-11-15T08:00:00+00:00",
+      "generated": "Sun 15 Nov 2026, 08:00",
+      "rehearsal": false,
+      "next_run_at": "2026-11-22T08:00:00+00:00",
+      "next_run_day": "Sun 22 Nov 2026",
+      "cap": 30,
+      "cap_text": "at most 30 titles a run",
+      "going_count": 3,
+      "going_size": "74.6 GB",
+      "kept_by_you": 0,
+      "counts": {
+        "later": 1,
+        "kept": 1,
+        "needs_you": 2,
+        "deleted": 1
+      },
+      "notices": [
+        {
+          "tone": "bad",
+          "lead": "This list is old.",
+          "text": "No document has arrived since Sun 15 Nov 2026, 08:00. Check the run on Ops.",
+          "points": []
+        }
+      ],
+      "token": "2e8a86053637acc21f6f6fd82344a7240e80605a8a964e6c10fed6f0752ca3ed",
+      "going": [
+        {
+          "library": "film",
+          "id": 101,
+          "section": "going",
+          "title": "Mega Gator vs. Lava Bear",
+          "year": 2023,
+          "size_gb": 38.4,
+          "size": "38.4 GB",
+          "facts": ["38.4 GB", "0 plays", "added by a list"],
+          "kept_alike": null,
+          "imdb": "IMDb 3.1 on 412 votes",
+          "imdb_url": "https://www.imdb.example/title/tt0000101/",
+          "by": "Judge",
+          "reason": "Straight-to-video creature filler from a trending list; nobody has played it.",
+          "overview": "A swamp predator meets a volcanic one.",
+          "due_at": "2026-11-14T08:00:00+00:00",
+          "due_day": "Sat 14 Nov 2026",
+          "stand": "wait",
+          "note": "",
+          "tone": "",
+          "goes": true,
+          "buttons": [
+            {
+              "action": "keep",
+              "label": "Keep",
+              "look": "keep"
+            },
+            {
+              "action": "pass",
+              "label": "Let it go",
+              "look": "delete"
+            },
+            {
+              "action": "later",
+              "label": "Decide later",
+              "look": "quiet"
+            }
+          ],
+          "poster": "/poster/film/101",
+          "page": "/title/film/101"
+        },
+        {
+          "library": "film",
+          "id": 102,
+          "section": "going",
+          "title": "Nightshift Paramedic 4: Code Blue",
+          "year": 2021,
+          "size_gb": 22.0,
+          "size": "22.0 GB",
+          "facts": ["22.0 GB", "0 plays", "added by a list"],
+          "kept_alike": null,
+          "imdb": "IMDb 4.6 on 1,890 votes",
+          "imdb_url": "https://www.imdb.example/find/?q=Nightshift+Paramedic+4%3A+Code+Blue+2021&s=tt",
+          "by": "You",
+          "reason": "Marked for deletion by a person.",
+          "overview": "",
+          "due_at": "2026-11-14T08:00:00+00:00",
+          "due_day": "Sat 14 Nov 2026",
+          "stand": "wait",
+          "note": "",
+          "tone": "",
+          "goes": true,
+          "buttons": [
+            {
+              "action": "keep",
+              "label": "Keep",
+              "look": "keep"
+            },
+            {
+              "action": "pass",
+              "label": "Let it go",
+              "look": "delete"
+            },
+            {
+              "action": "later",
+              "label": "Decide later",
+              "look": "quiet"
+            }
+          ],
+          "poster": "/poster/film/102",
+          "page": "/title/film/102"
+        },
+        {
+          "library": "film",
+          "id": 103,
+          "section": "going",
+          "title": "The Accountant's Lighthouse",
+          "year": 2019,
+          "size_gb": 14.2,
+          "size": "14.2 GB",
+          "facts": ["14.2 GB", "0 plays", "requested by housemate"],
+          "kept_alike": null,
+          "imdb": "IMDb 5.2 on 2,310 votes",
+          "imdb_url": "https://www.imdb.example/find/?q=The+Accountant%27s+Lighthouse+2019&s=tt",
+          "by": "Judge",
+          "reason": "Scores 5.2 on 2,310 votes, no plays in 90 days, no collection or cult standing.",
+          "overview": "",
+          "due_at": "2026-11-14T08:00:00+00:00",
+          "due_day": "Sat 14 Nov 2026",
+          "stand": "wait",
+          "note": "",
+          "tone": "",
+          "goes": true,
+          "buttons": [
+            {
+              "action": "keep",
+              "label": "Keep",
+              "look": "keep"
+            },
+            {
+              "action": "pass",
+              "label": "Let it go",
+              "look": "delete"
+            },
+            {
+              "action": "later",
+              "label": "Decide later",
+              "look": "quiet"
+            }
+          ],
+          "poster": "/poster/film/103",
+          "page": "/title/film/103"
+        }
+      ],
+      "needs_you": [
+        {
+          "library": "film",
+          "id": 106,
+          "section": "needs_you",
+          "title": "Robot Plumber Returns",
+          "year": 2018,
+          "size_gb": 11.1,
+          "size": "11.1 GB",
+          "facts": ["11.1 GB", "0 plays", "added by a list"],
+          "kept_alike": null,
+          "imdb": "IMDb 5.0 on 950 votes",
+          "imdb_url": "https://www.imdb.example/find/?q=Robot+Plumber+Returns+2018&s=tt",
+          "by": "Judge",
+          "reason": "Split: a sequel in a collection the library otherwise keeps.",
+          "overview": "",
+          "due_at": "2026-11-14T08:00:00+00:00",
+          "due_day": "Sat 14 Nov 2026",
+          "stand": "wait",
+          "note": "",
+          "tone": "",
+          "goes": false,
+          "buttons": [
+            {
+              "action": "keep",
+              "label": "Keep",
+              "look": "keep"
+            },
+            {
+              "action": "delete",
+              "label": "Delete instead",
+              "look": "delete"
+            },
+            {
+              "action": "pass",
+              "label": "Leave it",
+              "look": "plain"
+            },
+            {
+              "action": "later",
+              "label": "Decide later",
+              "look": "quiet"
+            }
+          ],
+          "poster": "/poster/film/106",
+          "page": "/title/film/106"
+        },
+        {
+          "library": "film",
+          "id": 107,
+          "section": "needs_you",
+          "title": "Untitled Fog Project",
+          "year": null,
+          "size_gb": 4.4,
+          "size": "4.4 GB",
+          "facts": ["4.4 GB", "0 plays", "origin unknown"],
+          "kept_alike": null,
+          "imdb": "IMDb",
+          "imdb_url": "https://www.imdb.example/find/?q=Untitled+Fog+Project&s=tt",
+          "by": "Could not be assessed",
+          "reason": "The record has no usable added date.",
+          "overview": "",
+          "due_at": "2026-11-14T08:00:00+00:00",
+          "due_day": "Sat 14 Nov 2026",
+          "stand": "wait",
+          "note": "",
+          "tone": "",
+          "goes": false,
+          "buttons": [
+            {
+              "action": "keep",
+              "label": "Keep",
+              "look": "keep"
+            },
+            {
+              "action": "pass",
+              "label": "Leave it",
+              "look": "plain"
+            },
+            {
+              "action": "later",
+              "label": "Decide later",
+              "look": "quiet"
+            }
+          ],
+          "poster": "/poster/film/107",
+          "page": "/title/film/107"
+        }
+      ],
+      "later": [
+        {
+          "library": "film",
+          "id": 104,
+          "section": "later",
+          "title": "Marmalade Manor",
+          "year": 2020,
+          "size_gb": 9.8,
+          "size": "9.8 GB",
+          "facts": ["9.8 GB", "0 plays", "added by a list"],
+          "kept_alike": null,
+          "imdb": "IMDb 5.9 on 880 votes",
+          "imdb_url": "https://www.imdb.example/find/?q=Marmalade+Manor+2020&s=tt",
+          "by": "Judge",
+          "reason": "Mid-scoring cosy mystery nobody finished.",
+          "overview": "",
+          "due_at": "2026-11-21T08:00:00+00:00",
+          "due_day": "Sat 21 Nov 2026",
+          "stand": "wait",
+          "note": "",
+          "tone": "",
+          "goes": false,
+          "buttons": [
+            {
+              "action": "keep",
+              "label": "Keep",
+              "look": "keep"
+            },
+            {
+              "action": "pass",
+              "label": "Let it go",
+              "look": "delete"
+            },
+            {
+              "action": "later",
+              "label": "Decide later",
+              "look": "quiet"
+            }
+          ],
+          "poster": "/poster/film/104",
+          "page": "/title/film/104"
+        }
+      ]
+    },
+    {
+      "library": "tv",
+      "name": "TV",
+      "service": "Sonarr",
+      "published": true,
+      "generated_at": "2026-11-15T08:00:00+00:00",
+      "generated": "Sun 15 Nov 2026, 08:00",
+      "rehearsal": true,
+      "next_run_at": "2026-11-22T08:00:00+00:00",
+      "next_run_day": "Sun 22 Nov 2026",
+      "cap": 10,
+      "cap_text": "at most 10 titles a run",
+      "going_count": 1,
+      "going_size": "412.0 GB",
+      "kept_by_you": 0,
+      "counts": {
+        "later": 0,
+        "kept": 1,
+        "needs_you": 0,
+        "deleted": 1
+      },
+      "notices": [
+        {
+          "tone": "",
+          "lead": "Dry run.",
+          "text": "Nothing is deleted yet; the buttons still set real tags.",
+          "points": []
+        },
+        {
+          "tone": "bad",
+          "lead": "This list is old.",
+          "text": "No document has arrived since Sun 15 Nov 2026, 08:00. Check the run on Ops.",
+          "points": []
+        },
+        {
+          "tone": "",
+          "lead": "The last run was blocked, so it deleted nothing.",
+          "text": "",
+          "points": ["the play history was incomplete for 3 series"]
+        }
+      ],
+      "token": "ce5c51cd913679886f20adf6bf3f70af23e82f845d69d96f8f7879379f6fb340",
+      "going": [
+        {
+          "library": "tv",
+          "id": 201,
+          "section": "going",
+          "title": "Ninety Weddings in Ninety Days",
+          "year": 2019,
+          "size_gb": 412.0,
+          "size": "412.0 GB",
+          "facts": ["412.0 GB", "0 plays", "added by a list"],
+          "kept_alike": null,
+          "imdb": "IMDb 3.9 on 780 votes",
+          "imdb_url": "https://www.imdb.example/find/?q=Ninety+Weddings+in+Ninety+Days+2019&s=tt",
+          "by": "Judge",
+          "reason": "Unwatched reality filler; nobody has played an episode.",
+          "overview": "",
+          "due_at": "2026-11-14T08:00:00+00:00",
+          "due_day": "Sat 14 Nov 2026",
+          "stand": "wait",
+          "note": "",
+          "tone": "",
+          "goes": true,
+          "buttons": [
+            {
+              "action": "keep",
+              "label": "Keep",
+              "look": "keep"
+            },
+            {
+              "action": "pass",
+              "label": "Let it go",
+              "look": "delete"
+            },
+            {
+              "action": "later",
+              "label": "Decide later",
+              "look": "quiet"
+            }
+          ],
+          "poster": "/poster/tv/201",
+          "page": "/title/tv/201"
+        }
+      ],
+      "needs_you": [],
+      "later": []
+    }
+  ]
+}

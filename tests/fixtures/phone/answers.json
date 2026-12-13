@@ -1,0 +1,14 @@
+{
+  "library": "film",
+  "kept": [
+    {
+      "id": 101,
+      "at": "2026-11-16T09:00:00Z",
+      "title": "Mega Gator vs. Lava Bear",
+      "year": 2023,
+      "imdb_score": 3.1,
+      "imdb_votes": 412
+    }
+  ],
+  "let_go": []
+}
