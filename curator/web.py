@@ -61,10 +61,10 @@ DELETED_PAGE = 100  # rows a page of /deleted shows
 RUNS_PAGE = 50  # runs a page of /runs shows
 TABS = [
     ("week", "This week", "/"),
-    ("runs", "Runs", "/runs"),
     ("allow", "Allow list", "/allow"),
     ("deleted", "Deleted", "/deleted"),
     ("ops", "Ops", "/ops"),
+    ("runs", "Runs", "/runs"),  # last, as in every app
 ]
 IMDB = "https://www.imdb.com"
 POSTER_SECONDS = 7 * 86400  # how long a browser keeps a poster this app holds
