@@ -30,6 +30,30 @@ def plain(answer):
     return out
 
 
+# Stand-ins for when the allow-list read ran, which is now, and for the next one.
+READ = {
+    "started_at": "2026-11-16T06:23:00Z",
+    "finished_at": "2026-11-16T06:23:02Z",
+    "last_success_at": "2026-11-16T06:23:02Z",
+    "next_run_at": "2026-11-16T12:23:00Z",
+}
+LINES = {"Last run": "finished_at", "Last delivered": "last_success_at", "Next run": "next_run_at"}
+
+
+def timeless(answer):
+    """``answer`` with the read's times and durations as their stand-ins."""
+    if isinstance(answer, list):
+        return [timeless(v) for v in answer]
+    if not isinstance(answer, dict):
+        return answer
+    out = {k: READ[k] if k in READ and v else timeless(v) for k, v in answer.items()}
+    if "seconds" in out:
+        out["seconds"] = 0.5
+    if out.get("at") and out.get("label") in LINES:
+        out["at"] = READ[LINES[out["label"]]]
+    return out
+
+
 def same(name, answer):
     """``answer`` is the fixture ``name``; with CURATOR_WRITE_FIXTURES set, it becomes it."""
     answer = plain(answer)
@@ -50,6 +74,9 @@ def test_every_answer_the_phone_reads_is_its_fixture(env, monkeypatch):
     same("week", week)
     same("review", client.get("/api/v1/review").json())
     same("deleted", client.get("/api/v1/deleted").json())
+    # the two every app's phone reads, over the allow-list read made above
+    same("status", timeless(client.get("/api/v1/status").json()))
+    same("runs", timeless(client.get("/api/v1/runs").json()))
     token = next(lib for lib in week["libraries"] if lib["library"] == "film")["token"]
     press = {"library": "film", "id": 101, "action": "keep", "token": token}
     same("refused", client.post("/api/v1/act", json=press | {"token": "stale"}).json())
