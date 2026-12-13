@@ -675,6 +675,9 @@ def create_app(
         schedule=s.allow_schedule,
         tz=s.timezone,
         template="runs.html",
+        noun="read",
+        doing="Reading",
+        note="Each read takes the allow list from Radarr and Sonarr.",
         context=lambda _request: {"nav": "runs"},
     )
 

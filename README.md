@@ -30,7 +30,7 @@ next weekly run    ─▶ the engine's plan reads the tags
 | ------------------------------- | ------------------------------------------------------------------------------------- |
 | `/`                             | Per library: totals, Going, Needs you, Later, Being kept for a year, Deleted last run |
 | `/review`                       | One title at a time: Keep, let it go or decide later, until the list is answered      |
-| `/runs`                         | Every read of the allow list from the services, and the Run now button                |
+| `/runs`                         | Every read of the allow list from the services, and the Read now button               |
 | `/runs/engines`, `/run/{l}/{r}` | Every engine run: counts, plan funnel, judge batches, tokens and cost, digest, JSON   |
 | `/title/{library}/{id}`         | One title: facts, every verdict, what was done, button presses, service link          |
 | `/allow`                        | Protected titles and why (rating bar, `keep`, `cleanup-keep`); search to add one      |
