@@ -60,6 +60,10 @@ def test_metrics_text_is_exactly_what_the_alert_rules_were_written_against(env):
     text, _, shared = client.get("/metrics").text.partition("# HELP fieldkit_")
     assert 'fieldkit_build_info{app="curator",' in shared
     assert 'fieldkit_last_success_timestamp_seconds{library="tv"} 1794819600\n' in shared
+    # the two reads made above, and no interval: the late rule would set the reads' six hours
+    # against a document that comes weekly
+    assert "fieldkit_run_" in shared
+    assert "fieldkit_schedule_interval_seconds" not in shared
     # The one accepted difference: the shared library prints a whole-number float as "12", where
     # the old code printed "12.0". Prometheus reads both as the same value.
     assert text == re.sub(
