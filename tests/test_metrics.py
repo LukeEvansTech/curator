@@ -56,7 +56,10 @@ def test_metrics_text_is_exactly_what_the_alert_rules_were_written_against(env):
     db.run("UPDATE documents SET received_at = '2026-11-15 08:00:00' WHERE library = 'film'")
     db.run("UPDATE documents SET received_at = '2026-11-16 09:00:00' WHERE library = 'tv'")
     db.run("UPDATE runs SET going_gb = 12 WHERE library = 'tv'")
-    text = client.get("/metrics").text
+    # The app's own lines come first; the ones every app shares follow and change with the library.
+    text, _, shared = client.get("/metrics").text.partition("# HELP fieldkit_")
+    assert 'fieldkit_build_info{app="curator",' in shared
+    assert 'fieldkit_last_success_timestamp_seconds{library="tv"} 1794819600\n' in shared
     # The one accepted difference: the shared library prints a whole-number float as "12", where
     # the old code printed "12.0". Prometheus reads both as the same value.
     assert text == re.sub(
