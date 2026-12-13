@@ -26,7 +26,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fieldkit import api as fk_api
-from fieldkit import design, guard, metrics, net, pages
+from fieldkit import design, guard, images, metrics, net, pages
 from fieldkit import runs as fk_runs
 from fieldkit import scheduler
 from fieldkit.metrics import Family
@@ -806,7 +806,7 @@ def create_app(
 
     # --- posters ---
     @app.get("/poster/{library}/{item_id}")
-    def poster(library: str, item_id: int, w: int = POSTER_WIDTHS[0]):
+    def poster(request: Request, library: str, item_id: int, w: int = POSTER_WIDTHS[0]):
         """One title's poster, from this app's own address so the page loads nothing from
         elsewhere. Fetched from the service once and then kept, so a title that has left the
         library still shows the poster it had. No poster: the placeholder."""
@@ -823,7 +823,7 @@ def create_app(
             return data, image_type(data[:16])
 
         data, kind = kept(width)
-        cache = f"private, max-age={POSTER_SECONDS}"
+        wait = POSTER_SECONDS
         if not kind:
             wait = NO_POSTER_SECONDS
             try:
@@ -832,14 +832,16 @@ def create_app(
                 found, wait = None, 0  # no answer is not "no poster": ask again on the next view
             if found:
                 data, kind = found
+                wait = POSTER_SECONDS
                 keep_file(folder / f"{item_id}-{width}", data)
             else:
                 # Gone from the service, or no answer: the other width, kept earlier, still shows it.
-                cache = f"private, max-age={wait}" if wait else "no-store"
                 data, kind = next((p for p in map(kept, POSTER_WIDTHS) if p[1]), (b"", ""))
         if not kind:
+            cache = f"private, max-age={wait}" if wait else "no-store"
             return RedirectResponse(NO_POSTER, status_code=302, headers={"Cache-Control": cache})
-        return Response(data, media_type=kind, headers={"Cache-Control": cache})
+        # checked again after `wait`, at once when the service gave no answer; unchanged is a 304
+        return images.response(request, data, max_age=wait, media_type=kind)
 
     # --- allow list ---
     @app.get("/allow", response_class=HTMLResponse)
