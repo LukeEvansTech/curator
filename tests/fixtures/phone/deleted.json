@@ -5,11 +5,11 @@
       "library_name": "TV",
       "badge": {
         "text": "Dry run",
-        "tone": "plain"
+        "tone": "warn"
       },
       "status": {
         "text": "Dry run: nothing was deleted.",
-        "tone": "plain"
+        "tone": "warn"
       },
       "id": 203,
       "title": "Bake or Bust: Lighthouse Edition",
@@ -30,12 +30,12 @@
       "library": "film",
       "library_name": "Films",
       "badge": {
-        "text": "Deleted",
-        "tone": "bad"
+        "text": "Past the recycle bin",
+        "tone": "plain"
       },
       "status": {
         "text": "Past the recycle bin since Sun 29 Nov 2026.",
-        "tone": "bad"
+        "tone": "plain"
       },
       "id": 108,
       "title": "Shark Tornado 7: Final Spin",
@@ -74,11 +74,11 @@
       "library_name": "TV",
       "badge": {
         "text": "Dry run",
-        "tone": "plain"
+        "tone": "warn"
       },
       "status": {
         "text": "Dry run: nothing was deleted.",
-        "tone": "plain"
+        "tone": "warn"
       },
       "id": 203,
       "title": "Bake or Bust: Lighthouse Edition",
@@ -99,12 +99,12 @@
       "library": "film",
       "library_name": "Films",
       "badge": {
-        "text": "Deleted",
-        "tone": "bad"
+        "text": "Past the recycle bin",
+        "tone": "plain"
       },
       "status": {
         "text": "Past the recycle bin since Sun 29 Nov 2026.",
-        "tone": "bad"
+        "tone": "plain"
       },
       "id": 108,
       "title": "Shark Tornado 7: Final Spin",

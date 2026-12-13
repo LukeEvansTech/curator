@@ -38,6 +38,8 @@ PASS_DONE = {
     "needs_you": "Left alone",
 }
 LATER = ("later", "Decide later")
+# What an answer is called once given, on the page and on the phone; a pass is PASS_DONE.
+DONE = {"keep": "Kept", "delete": "Marked for deletion", "later": "Put off"}
 ANSWERED = ("keep", "delete", "pass")  # the stands that are answers; the rest still wait
 # The line under each list's heading on This week, on the page and on the phone.
 NOTES = {
@@ -167,13 +169,13 @@ def last_answer(
     if entry["stand"] == "pass":
         out.update(text=PASS_DONE[entry["section"]])
     elif entry["stand"] == "later":
-        out.update(text="Put off")
+        out.update(text=DONE["later"])
     elif entry["stand"] == "sent":
         out.update(text="Sent, not shown yet", undo="")
     else:
         kept = entry["stand"] == "keep"
         out.update(
-            text="Kept" if kept else "Marked for deletion",
+            text=DONE[entry["stand"]],
             tone="kept" if kept else "gone",
             undo="undo" if undoable(entry) else "",
         )
@@ -245,13 +247,9 @@ def said(action: str, section: str, goes: bool) -> dict[str, Any]:
     """What pressing a button is called once done, for the line that offers to undo it.
     `answers` is true for a press that answers the title, so a list being worked through moves
     on."""
-    text, tone = {
-        "keep": ("Kept", "ok"),
-        "delete": ("Marked for deletion", "bad"),
-        "later": ("Put off", "warn"),
-        "pass": (PASS_DONE.get(section, ""), pass_tone(section, goes)),
-    }.get(action, ("", "plain"))
-    return {"answers": bool(text), "said": text, "said_tone": tone}
+    text = PASS_DONE.get(section, "") if action == "pass" else DONE.get(action, "")
+    tone = {"keep": "ok", "delete": "bad", "later": "warn", "pass": pass_tone(section, goes)}
+    return {"answers": bool(text), "said": text, "said_tone": tone.get(action, "plain")}
 
 
 def outlook(  # pylint: disable=too-many-arguments,too-many-positional-arguments

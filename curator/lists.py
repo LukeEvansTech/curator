@@ -67,6 +67,7 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
         until = at + dt.timedelta(days=recycle_days) if at else None
         row["bin_until"] = until.isoformat() if until else ""
         row["in_bin"] = bool(until and until > now and row["kind"] == "deleted")
+        row["badge"] = deleted_badge(row)
         rows.append(row)
     sums = db.one(
         "SELECT coalesce(sum(size_gb), 0) AS gb, count(*) AS n FROM actions a"  # nosec B608
@@ -86,21 +87,25 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
     }
 
 
-def deleted_words(row: dict, until_day: str) -> dict[str, dict[str, str]]:
-    """A deleted title's badge and the line that says whether it can still be had back.
-    `until_day` is the day its recycle bin ends, as shown."""
+def deleted_badge(row: dict) -> dict[str, str]:
+    """A deleted title's badge, on the page and on the phone."""
     if row["kind"] != "deleted":
-        return {
-            "badge": {"text": "Dry run", "tone": "plain"},
-            "status": {"text": "Dry run: nothing was deleted.", "tone": "plain"},
-        }
+        return {"text": "Dry run", "tone": "warn"}
     if row["in_bin"]:
+        return {"text": "In the recycle bin", "tone": "ok"}
+    return {"text": "Past the recycle bin", "tone": "plain"}
+
+
+def deleted_status(row: dict, until_day: str) -> dict[str, str]:
+    """The line that says whether a deleted title can still be had back, in its badge's tone.
+    `until_day` is the day its recycle bin ends, as shown. The page says how to restore it."""
+    if row["kind"] != "deleted":
+        text = "Dry run: nothing was deleted."
+    elif row["in_bin"]:
         text = f"In the recycle bin until {until_day}. The website says how to restore it."
-        return {"badge": {"text": "In bin", "tone": "bad"}, "status": {"text": text, "tone": "bad"}}
-    return {
-        "badge": {"text": "Deleted", "tone": "bad"},
-        "status": {"text": f"Past the recycle bin since {until_day}.", "tone": "bad"},
-    }
+    else:
+        text = f"Past the recycle bin since {until_day}."
+    return {"text": text, "tone": row["badge"]["tone"]}
 
 
 # The most answers given, a list each: the judge is shown fewer, and the reply stays small.

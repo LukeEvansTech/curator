@@ -358,6 +358,8 @@ def test_the_words_a_phone_shows_are_the_servers():
         "4 of 9 to answer · 2 kept · 2 left as listed · 1 put off · 1 marked for deletion"
     )
     assert review.said("delete", "kept", False)["said"] == "Marked for deletion"
-    binned = lists.deleted_words({"kind": "deleted", "in_bin": True}, day)
-    assert (binned["badge"]["text"], binned["status"]["tone"]) == ("In bin", "bad")
-    assert lists.deleted_words({"kind": "dry", "in_bin": False}, day)["badge"]["tone"] == "plain"
+    binned = {"kind": "deleted", "in_bin": True}
+    binned["badge"] = lists.deleted_badge(binned)
+    assert binned["badge"] == {"text": "In the recycle bin", "tone": "ok"}
+    assert lists.deleted_status(binned, day)["tone"] == "ok"
+    assert lists.deleted_badge({"kind": "dry", "in_bin": False})["tone"] == "warn"
