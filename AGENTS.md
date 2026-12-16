@@ -64,6 +64,23 @@ read). Two things it does not cover are on purpose:
 
 Settings other than `CURATOR_*` are `RADARR_*` and `SONARR_*`, the names the engines use.
 
+## Tell fieldkit what you build
+
+When a change adds or alters something that does not come from fieldkit (a page part, a mail
+part, a helper, an API shape, an alert, how a scheduled run behaves; on the phone a view, a
+modifier or a setting), open an issue before you merge:
+
+- server or web or mail: `gh issue create -R LukeEvansTech/fieldkit --label from-app`
+- phone: `gh issue create -R LukeEvansTech/fieldkit-ios --label from-app`
+
+Title: `<app>: <what it is>`. Body: what it does, the pull request, and which other apps could
+use it. Do not wait for an answer; merge as usual.
+
+fieldkit is a public repository: no personal data, prices, customer names or cluster internals
+in the issue.
+
+Not needed for wording, prompts, sources, version pins, or a fix inside logic only this app has.
+
 ## Review rules
 
 - **Only two tags, only through the services' APIs.** `arr.TagClient` refuses any label but
