@@ -121,7 +121,9 @@ def test_a_library_unread_for_three_days_is_named_by_its_service(env, monkeypatc
     for back in (2, 1, 0):  # one partial read on each of three days
         assert allow.refresh_all(db, readers, "manual", s.common) is not False
         newest = db.one("SELECT MAX(id) AS id FROM fk_runs")["id"]
-        db.run("UPDATE fk_runs SET started = datetime('now', ?) WHERE id = ?", f"-{back} days", newest)
+        db.run(
+            "UPDATE fk_runs SET started = datetime('now', ?) WHERE id = ?", f"-{back} days", newest
+        )
     assert allow.refresh_all(db, readers, "manual", s.common) is not False
     assert told == ["Problem: Radarr (films) has failed for 3 days"]
     assert {r["name"] for r in db.all("SELECT name FROM fk_run_sources")} == {"film", "tv"}
