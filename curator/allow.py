@@ -20,6 +20,8 @@ log = logging.getLogger(__name__)
 # The engines' rating bar (planner.py KEEP_BAR_*): IMDb 6.5 or higher on 5,000 or more votes.
 BAR_SCORE = 6.5
 BAR_VOTES = 5000
+# What an alert calls each library; the ledger and the Runs pages keep `film` and `tv`.
+SHOWN = {"film": "Radarr (films)", "tv": "Sonarr (TV)"}
 WHY = {
     "keep": "keep tag",
     "cleanup-keep": "cleanup-keep tag",
@@ -78,8 +80,8 @@ def refresh_all(
     read holds the lock. A library that could not be read is a failed source, not an empty one.
 
     With ``common`` a read that crashes sends its alert at once, and one that reads nothing, or
-    leaves a library unread for three days, sends a quiet one. A service's error is plain words
-    (``arr.ArrError``), so it may be the reason an alert gives.
+    leaves a library unread for three days, sends a quiet one, naming the library as ``SHOWN``
+    does.
     """
     said = False
     try:
@@ -107,7 +109,7 @@ def refresh_all(
                         error=None if count is not None else out[library],
                         seconds=time.monotonic() - began,
                     )
-                ledger.finish(db, run_id, common=common, noun="read")
+                ledger.finish(db, run_id, common=common, noun="read", shown=SHOWN.get)
             except Exception as exc:
                 # said first, so a ledger that cannot be written cannot silence it; still under
                 # the lock, so no other read takes this one for interrupted

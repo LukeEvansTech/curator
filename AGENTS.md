@@ -53,10 +53,11 @@ Curator does not sweep and sends no mail: the engines publish to it and tell Luk
 Its alerts are fieldkit's three about a run, here the allow-list read (`allow.refresh_all`):
 at once when a read crashes, one quiet alert when reads read nothing, and one when a library
 has gone unread for three days. They go to the phone app and to `APPRISE_URLS` when set. A
-crash names the error's type only. A read that read neither library gives the service's
-error (`arr.ArrError`) when both said the same, else a count, so an `ArrError` stays plain
-words with no address or key. One library failing is a partial read and sends nothing until
-its third day, and that alert names the library only; the Runs page has each error.
+crash names the error's type only, and one that keeps happening is said again at most once a
+day until a read works. A read that read neither library says how many failed, never a
+service's own error. One library failing is a partial read and sends nothing until its third
+day; that alert names it as `allow.SHOWN` does, "Radarr (films)" or "Sonarr (TV)", while the
+ledger and the Runs pages keep `film` and `tv`. The Runs page has each error.
 fieldkit's `APP.md` ("An app that does less, or more") allows a run command named for what it does (`refresh`, the allow-list read; the Runs page calls it a
 read). Two things it does not cover are on purpose:
 
