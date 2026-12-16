@@ -81,14 +81,14 @@ def refresh_all(
     leaves a library unread for three days, sends a quiet one. A service's error is plain words
     (``arr.ArrError``), so it may be the reason an alert gives.
     """
-    with ledger.only(db) as mine:
-        if not mine:
-            return False
-        run_id = None
-        out: dict[str, str] = {}
-        error = None
-        try:
+    run_id = None
+    error = None
+    try:
+        with ledger.only(db) as mine:
+            if not mine:
+                return False
             run_id = ledger.start(db, trigger)  # no write transaction is open here
+            out: dict[str, str] = {}
             for library, client in clients.items():
                 began = time.monotonic()
                 try:
@@ -106,15 +106,15 @@ def refresh_all(
                     seconds=time.monotonic() - began,
                 )
             ledger.finish(db, run_id, common=common, noun="read")
-        except Exception as exc:
-            # said first, so a ledger that cannot be written cannot silence it
-            if common:
-                notify.crashed(db, common, exc, "read")
-            if run_id is not None:
-                # no common: the crash has been said, and its reason may quote anything
-                ledger.finish(db, run_id, error=error or type(exc).__name__, noun="read")
-            raise
-        return out
+            return out
+    except Exception as exc:
+        # said first, so a ledger that cannot be written (even to take the lock) cannot silence it
+        if common:
+            notify.crashed(db, common, exc, "read")
+        if run_id is not None:
+            # no common: the crash has been said, and its reason may quote anything
+            ledger.finish(db, run_id, error=error or type(exc).__name__, noun="read")
+        raise
 
 
 def reconcile(db: DB, library: str, live: dict[str, frozenset[int]]) -> int:
