@@ -94,3 +94,15 @@ def test_a_read_given_no_settings_sends_nothing(env, sent):
     with pytest.raises(RuntimeError):
         allow.refresh_all(db, {"film": Reader(RuntimeError("x"))}, "manual")
     assert not sent
+
+
+def test_a_lock_that_cannot_be_taken_is_a_crash_said_once(env, sent, monkeypatch):
+    s, db, _, _, _ = env
+
+    def refuse(_db):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(ledger, "only", refuse)
+    with pytest.raises(OSError):
+        allow.refresh_all(db, {}, "manual", s.common)
+    assert sent == [("Problem: the read crashed", "OSError")]

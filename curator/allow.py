@@ -81,39 +81,47 @@ def refresh_all(
     leaves a library unread for three days, sends a quiet one. A service's error is plain words
     (``arr.ArrError``), so it may be the reason an alert gives.
     """
-    run_id = None
-    error = None
+    said = False
     try:
         with ledger.only(db) as mine:
             if not mine:
                 return False
-            run_id = ledger.start(db, trigger)  # no write transaction is open here
+            run_id = None
             out: dict[str, str] = {}
-            for library, client in clients.items():
-                began = time.monotonic()
-                try:
-                    count, out[library] = read(db, library, client)
-                except Exception as exc:  # recorded, then raised as it always was
-                    error = f"{library}: {exc}"
-                    ledger.source(db, run_id, library, error=str(exc))
-                    raise
-                ledger.source(
-                    db,
-                    run_id,
-                    library,
-                    count=count,
-                    error=None if count is not None else out[library],
-                    seconds=time.monotonic() - began,
-                )
-            ledger.finish(db, run_id, common=common, noun="read")
+            error = None
+            try:
+                run_id = ledger.start(db, trigger)  # no write transaction is open here
+                for library, client in clients.items():
+                    began = time.monotonic()
+                    try:
+                        count, out[library] = read(db, library, client)
+                    except Exception as exc:  # recorded, then raised as it always was
+                        error = f"{library}: {exc}"
+                        ledger.source(db, run_id, library, error=str(exc))
+                        raise
+                    ledger.source(
+                        db,
+                        run_id,
+                        library,
+                        count=count,
+                        error=None if count is not None else out[library],
+                        seconds=time.monotonic() - began,
+                    )
+                ledger.finish(db, run_id, common=common, noun="read")
+            except Exception as exc:
+                # said first, so a ledger that cannot be written cannot silence it; still under
+                # the lock, so no other read takes this one for interrupted
+                said = True
+                if common:
+                    notify.crashed(db, common, exc, "read")
+                if run_id is not None:
+                    # no common: the crash has been said, and its reason may quote anything
+                    ledger.finish(db, run_id, error=error or type(exc).__name__, noun="read")
+                raise
             return out
     except Exception as exc:
-        # said first, so a ledger that cannot be written (even to take the lock) cannot silence it
-        if common:
+        if common and not said:  # the lock itself could not be taken
             notify.crashed(db, common, exc, "read")
-        if run_id is not None:
-            # no common: the crash has been said, and its reason may quote anything
-            ledger.finish(db, run_id, error=error or type(exc).__name__, noun="read")
         raise
 
 
