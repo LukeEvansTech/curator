@@ -255,7 +255,7 @@ def create_app(
         return tags
 
     def refresh_all(trigger: str = "schedule") -> dict[str, str] | Literal[False]:
-        return allow.refresh_all(db, {lib: clients[lib] for lib in LIBRARIES}, trigger)
+        return allow.refresh_all(db, {lib: clients[lib] for lib in LIBRARIES}, trigger, s.common)
 
     if start_scheduler:
         scheduler.start(s.allow_schedule, s.timezone, refresh_all, name="allow list refresh")

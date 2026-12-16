@@ -102,4 +102,9 @@ Docker: `docker build -t curator .` then
 | `CURATOR_PRICE_IN_PER_MTOK`  | `4.0`           | Judge input price, US dollars per million tokens, for cost estimates. |
 | `CURATOR_PRICE_OUT_PER_MTOK` | `20.0`          | Judge output price, US dollars per million tokens.                    |
 | `CURATOR_MAX_PUBLISH_BYTES`  | `16777216`      | Largest document accepted.                                            |
+| `APPRISE_URLS`               | none            | Channels for the alerts about the allow-list read. Empty: phone only. |
+| `APNS_KEY_ID`                | none            | Apple push key ID. With the three below, alerts reach the phone.      |
+| `APNS_TEAM_ID`               | none            | Apple team ID.                                                        |
+| `APNS_PRIVATE_KEY_B64`       | none            | The push signing key, base64 of its PEM text.                         |
+| `APNS_TOPIC`                 | none            | The phone app's bundle ID, `com.codelooks.curator`.                   |
 | `PORT`                       | `8080`          | Listen port.                                                          |

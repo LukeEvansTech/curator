@@ -8,6 +8,9 @@ import logging
 import time
 from typing import Literal
 
+from fieldkit import notify
+from fieldkit.config import Common
+
 from .arr import TAG_DELETE, TAGS, ArrError, TagClient
 from .db import DB, ledger
 from .ingest import LOCK
@@ -69,37 +72,57 @@ def refresh(db: DB, library: str, client: TagClient) -> str:
 
 
 def refresh_all(
-    db: DB, clients: dict[str, TagClient], trigger: str = "schedule"
+    db: DB, clients: dict[str, TagClient], trigger: str = "schedule", common: Common | None = None
 ) -> dict[str, str] | Literal[False]:
     """Read every library under the run ledger's lock and record the run. False when another
     read holds the lock. A library that could not be read is a failed source, not an empty one.
+
+    With ``common`` a read that crashes sends its alert at once, and one that reads nothing, or
+    leaves a library unread for three days, sends a quiet one. A service's error is plain words
+    (``arr.ArrError``), so it may be the reason an alert gives.
     """
-    with ledger.only(db) as mine:
-        if not mine:
-            return False
-        run_id = ledger.start(db, trigger)  # no write transaction is open here
-        out: dict[str, str] = {}
-        error = None
-        try:
-            for library, client in clients.items():
-                began = time.monotonic()
-                try:
-                    count, out[library] = read(db, library, client)
-                except Exception as exc:  # recorded, then raised as it always was
-                    error = f"{library}: {exc}"
-                    ledger.source(db, run_id, library, error=str(exc))
-                    raise
-                ledger.source(
-                    db,
-                    run_id,
-                    library,
-                    count=count,
-                    error=None if count is not None else out[library],
-                    seconds=time.monotonic() - began,
-                )
-        finally:
-            ledger.finish(db, run_id, error=error)
-        return out
+    said = False
+    try:
+        with ledger.only(db) as mine:
+            if not mine:
+                return False
+            run_id = None
+            out: dict[str, str] = {}
+            error = None
+            try:
+                run_id = ledger.start(db, trigger)  # no write transaction is open here
+                for library, client in clients.items():
+                    began = time.monotonic()
+                    try:
+                        count, out[library] = read(db, library, client)
+                    except Exception as exc:  # recorded, then raised as it always was
+                        error = f"{library}: {exc}"
+                        ledger.source(db, run_id, library, error=str(exc))
+                        raise
+                    ledger.source(
+                        db,
+                        run_id,
+                        library,
+                        count=count,
+                        error=None if count is not None else out[library],
+                        seconds=time.monotonic() - began,
+                    )
+                ledger.finish(db, run_id, common=common, noun="read")
+            except Exception as exc:
+                # said first, so a ledger that cannot be written cannot silence it; still under
+                # the lock, so no other read takes this one for interrupted
+                said = True
+                if common:
+                    notify.crashed(db, common, exc, "read")
+                if run_id is not None:
+                    # no common: the crash has been said, and its reason may quote anything
+                    ledger.finish(db, run_id, error=error or type(exc).__name__, noun="read")
+                raise
+            return out
+    except Exception as exc:
+        if common and not said:  # the lock itself could not be taken
+            notify.crashed(db, common, exc, "read")
+        raise
 
 
 def reconcile(db: DB, library: str, live: dict[str, frozenset[int]]) -> int:
