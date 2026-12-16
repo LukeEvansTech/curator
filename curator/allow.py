@@ -84,10 +84,11 @@ def refresh_all(
     with ledger.only(db) as mine:
         if not mine:
             return False
-        run_id = ledger.start(db, trigger)  # no write transaction is open here
+        run_id = None
         out: dict[str, str] = {}
         error = None
         try:
+            run_id = ledger.start(db, trigger)  # no write transaction is open here
             for library, client in clients.items():
                 began = time.monotonic()
                 try:
@@ -104,13 +105,15 @@ def refresh_all(
                     error=None if count is not None else out[library],
                     seconds=time.monotonic() - began,
                 )
+            ledger.finish(db, run_id, common=common, noun="read")
         except Exception as exc:
+            # said first, so a ledger that cannot be written cannot silence it
             if common:
                 notify.crashed(db, common, exc, "read")
-            # no common: the crash has been said, and its reason may quote anything
-            ledger.finish(db, run_id, error=error or type(exc).__name__, noun="read")
+            if run_id is not None:
+                # no common: the crash has been said, and its reason may quote anything
+                ledger.finish(db, run_id, error=error or type(exc).__name__, noun="read")
             raise
-        ledger.finish(db, run_id, common=common, noun="read")
         return out
 
 
