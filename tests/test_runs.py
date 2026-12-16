@@ -3,11 +3,10 @@
 # pylint: disable=missing-function-docstring
 import pytest
 from conftest import publish, read_now, sample
-from fieldkit import notify
-
 from curator import allow
 from curator.arr import ArrError
 from curator.db import ledger
+from fieldkit import notify
 
 CROSS = {"origin": "https://elsewhere.example", "sec-fetch-site": "cross-site"}
 
