@@ -221,6 +221,8 @@ TV_TITLES = [
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("CURATOR_DATA", str(tmp_path))
+    for name in ("APPRISE_URLS", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_PRIVATE_KEY", "APNS_TOPIC"):
+        monkeypatch.delenv(name, raising=False)  # a test never uses the shell's alert channels
     monkeypatch.setenv("RADARR_URL", "http://radarr.test")
     monkeypatch.setenv("RADARR_API_KEY", KEYS["film"])
     monkeypatch.setenv("SONARR_URL", "http://sonarr.test")

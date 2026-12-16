@@ -1,8 +1,12 @@
 """Runs: the shared page over the allow-list reads, Run now, and the engines' runs beside it."""
 
 # pylint: disable=missing-function-docstring
+import pytest
 from conftest import publish, read_now, sample
+from fieldkit import notify
+
 from curator import allow
+from curator.arr import ArrError
 from curator.db import ledger
 
 CROSS = {"origin": "https://elsewhere.example", "sec-fetch-site": "cross-site"}
@@ -50,3 +54,44 @@ def test_refresh_all_answers_false_when_refused(env):
     _, db, _, _, _ = env
     with ledger.only(db):
         assert allow.refresh_all(db, {}, "manual") is False
+
+
+class Reader:
+    """A library whose read ends as given."""
+
+    def __init__(self, error: Exception):
+        self.error = error
+
+    def library(self):
+        raise self.error
+
+
+@pytest.fixture(name="sent")
+def _sent(monkeypatch):
+    alerts: list[tuple[str, str]] = []
+    monkeypatch.setattr(notify, "send", lambda *a, **_: alerts.append(a[1:3]) or "sent")
+    return alerts
+
+
+def test_a_read_that_crashes_says_so_at_once_with_the_error_type_only(env, sent):
+    s, db, _, _, _ = env
+    with pytest.raises(RuntimeError):
+        allow.refresh_all(db, {"film": Reader(RuntimeError("key=abc"))}, "manual", s.common)
+    assert sent == [("Problem: the read crashed", "RuntimeError")]
+    assert db.one("SELECT status FROM fk_runs")["status"] == "failed"
+
+
+def test_reads_that_read_nothing_send_one_quiet_alert_until_one_works(env, sent):
+    s, db, _, _, _ = env
+    down = {"film": Reader(ArrError("Radarr could not be reached"))}
+    assert allow.refresh_all(db, down, "manual", s.common) is not False
+    assert allow.refresh_all(db, down, "manual", s.common) is not False
+    assert [title for title, _ in sent] == ["Problem: the read failed"]
+    assert "Radarr could not be reached" in sent[0][1]
+
+
+def test_a_read_given_no_settings_sends_nothing(env, sent):
+    _, db, _, _, _ = env
+    with pytest.raises(RuntimeError):
+        allow.refresh_all(db, {"film": Reader(RuntimeError("x"))}, "manual")
+    assert not sent

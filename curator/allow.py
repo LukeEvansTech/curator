@@ -8,6 +8,9 @@ import logging
 import time
 from typing import Literal
 
+from fieldkit import notify
+from fieldkit.config import Common
+
 from .arr import TAG_DELETE, TAGS, ArrError, TagClient
 from .db import DB, ledger
 from .ingest import LOCK
@@ -69,10 +72,14 @@ def refresh(db: DB, library: str, client: TagClient) -> str:
 
 
 def refresh_all(
-    db: DB, clients: dict[str, TagClient], trigger: str = "schedule"
+    db: DB, clients: dict[str, TagClient], trigger: str = "schedule", common: Common | None = None
 ) -> dict[str, str] | Literal[False]:
     """Read every library under the run ledger's lock and record the run. False when another
     read holds the lock. A library that could not be read is a failed source, not an empty one.
+
+    With ``common`` a read that crashes sends its alert at once, and one that reads nothing, or
+    leaves a library unread for three days, sends a quiet one. A service's error is plain words
+    (``arr.ArrError``), so it may be the reason an alert gives.
     """
     with ledger.only(db) as mine:
         if not mine:
@@ -97,8 +104,13 @@ def refresh_all(
                     error=None if count is not None else out[library],
                     seconds=time.monotonic() - began,
                 )
-        finally:
-            ledger.finish(db, run_id, error=error)
+        except Exception as exc:
+            if common:
+                notify.crashed(db, common, exc, "read")
+            # no common: the crash has been said, and its reason may quote anything
+            ledger.finish(db, run_id, error=error or type(exc).__name__, noun="read")
+            raise
+        ledger.finish(db, run_id, common=common, noun="read")
         return out
 
 

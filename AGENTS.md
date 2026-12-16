@@ -3,7 +3,8 @@
 Review pages for the weekly Radarr and Sonarr cleanup. `README.md` covers what it does and how to run
 it; this file holds what the code does not say.
 
-Unlike the other apps it runs no sweep and sends no alert: see "Different from the other apps".
+Unlike the other apps it runs no sweep and sends no mail; its only alerts are about its own
+allow-list read: see "Different from the other apps".
 
 - Phase 1: the engines (planner, judge, executor) still run elsewhere as scheduled jobs. Their
   `report` step POSTs a signed review document per library to `/publish/{library}`; this app keeps
@@ -48,8 +49,12 @@ Unlike the other apps it runs no sweep and sends no alert: see "Different from t
 
 ## Different from the other apps
 
-Curator does not sweep and sends nothing: the engines publish to it and tell Luke themselves.
-fieldkit's `APP.md` ("An app that does less, or more") allows an app that sends no alert, and a
+Curator does not sweep and sends no mail: the engines publish to it and tell Luke themselves.
+Its alerts are fieldkit's three about a run, here the allow-list read (`allow.refresh_all`):
+at once when a read crashes, one quiet alert when reads read nothing, and one when a library
+has gone unread for three days. They go to the phone app and to `APPRISE_URLS` when set; a
+service's error (`arr.ArrError`) is the reason they give, so it stays plain words with no
+address or key. fieldkit's `APP.md` ("An app that does less, or more") allows a
 run command named for what it does (`refresh`, the allow-list read; the Runs page calls it a
 read). Two things it does not cover are on purpose:
 
