@@ -135,6 +135,14 @@ CREATE TABLE IF NOT EXISTS taps (
     undo_note TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS taps_title ON taps (library, item_id, id);
+-- An acknowledged removal can be delayed. It conveys no ownership of a live tag.
+CREATE TABLE IF NOT EXISTS pending_removals (
+    library TEXT NOT NULL,
+    item_id INTEGER NOT NULL,
+    tag TEXT NOT NULL,
+    requested_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    PRIMARY KEY(library, item_id, tag)
+);
 -- A title answered one at a time without a tag: pass (seen, left as the list has it) or later
 -- (put off). One row a title; `section` and `proposed_at` say which proposal was answered.
 CREATE TABLE IF NOT EXISTS reviews (

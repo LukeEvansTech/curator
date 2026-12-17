@@ -53,7 +53,7 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
                 out.append(("unmark", "Undo", "quiet"))
         else:
             out = [(action, label, action) for action, label in base]
-        goes = section == "going" and stand != "keep"
+        goes = review.goes_now(view, entry, section, stand)
         return [
             {"action": a, "label": label, "look": look, **review.said(a, section, goes)}
             for a, label, look in out
@@ -66,7 +66,7 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         due = entry.get("due_at") or ""
         doc = view["doc"]
         # Only a Keep holds a title back: a pass or a put-off leaves it to the run.
-        goes = section == "going" and stand != "keep"
+        goes = review.goes_now(view, entry, section, stand)
         deletes = review.VERDICT[section] == "delete"
         alike = (view.get("likely") or {}).get(item_id, {}).get("alike") if deletes else None
         return {

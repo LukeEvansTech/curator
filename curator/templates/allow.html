@@ -12,7 +12,9 @@
     <b><a href="/title/{{ r.library }}/{{ r.id }}">{{ r.title }}{% if r.year %} ({{ r.year }}){% endif %}</a> <small>{{ names[r.library] }}</small></b>
     {{ facts_row(r, out, r.title) }}
     {% if r.why %}<div class="row">{% for w in r.why %}{{ fkp.badge(whys[w]) }}{% endfor %}</div>{% elif offer %}<small>Not on the allow list</small>{% endif %}
-    {% if r.mine or (offer and 'keep' not in r.tags) %}
+    {% if r.removing %}
+    <p>Removal not confirmed. Check {{ r.removing }} in the service and reload.</p>
+    {% elif r.mine or (offer and 'keep' not in r.tags) %}
     <form method="post" action="/allow/act">
       <input type="hidden" name="library" value="{{ r.library }}">
       <input type="hidden" name="id" value="{{ r.id }}">

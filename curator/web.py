@@ -404,6 +404,7 @@ def create_app(
                 view["error"] = str(exc)
             if reconciled and view["live"] is not None:
                 allow.reconcile(db, library, view["live"])  # off-list titles' taps too
+            view["removing"] = allow.removals(db, library)
             # One read finds the few titles with a press still open; only those are settled.
             open_taps = db.all(
                 "SELECT DISTINCT item_id FROM taps WHERE library = ? AND page = 'week'"
@@ -436,6 +437,19 @@ def create_app(
         lv = view.get("live")
         has_keep = lv is not None and item["id"] in lv.get(TAG_KEEP, frozenset())
         has_del = lv is not None and item["id"] in lv.get(TAG_DELETE, frozenset())
+        if tag := view.get("removing", {}).get(item["id"]):
+            seen = (
+                "still present"
+                if lv is not None and item["id"] in lv.get(tag, ())
+                else "not verified"
+            )
+            service = SERVICE[view["library"]]
+            return {
+                "note": f"Removal not confirmed. {tag} is {seen}. Check the tag in {service} and reload.",
+                "removing": True,
+                "tone": "",
+                "buttons": [],
+            }
         if item["id"] in view["pending"]:
             return {
                 "note": f"Sent to {SERVICE[view['library']]}; waiting for it to show. Reload in a minute.",
@@ -860,11 +874,13 @@ def create_app(
         rows = []
         now_tags = {lib_: live_or_none(lib_) for lib_ in LIBRARIES}
         ids = {lib_: imdb_ids(lib_) for lib_ in LIBRARIES}
+        removing = {lib_: allow.removals(db, lib_) for lib_ in LIBRARIES}
         # The Add view lists nothing until it is searched: the whole library is not a list to read.
         for r in db.all(sql + " ORDER BY title COLLATE NOCASE", *args) if q or not adding else ():
             row = overlay(allow.decode(r), now_tags[r["library"]])
             row["why"] = allow.reasons(row["library"], row)
             row["imdb_id"] = ids[row["library"]].get(row["id"], "")
+            row["removing"] = removing[row["library"]].get(row["id"])
             row["mine"] = TAG_KEEP in row["tags"]  # added by hand, so this app can take it off
             if (adding or row["why"]) and (not why or why in row["why"]):
                 rows.append(row)
