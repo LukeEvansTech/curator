@@ -72,7 +72,7 @@ NO_POSTER = "/static/poster.svg"
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
     "img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; "
-    "frame-ancestors 'none'"
+    "connect-src 'self'; frame-ancestors 'none'"
 )
 
 

@@ -35,6 +35,8 @@ def test_pages_render(env):
         assert r.status_code == 200, path
         policy = r.headers["content-security-policy"]
         assert policy.startswith("default-src 'none'")
+        # The Runs refresh reads the current page. Only this origin can receive requests.
+        assert "connect-src 'self';" in policy
         # The shared filter script loads; an injected inline script still cannot run.
         assert "script-src 'self';" in policy and "unsafe" not in policy
         assert "script-src-" not in policy  # a narrower directive would win over script-src
