@@ -143,6 +143,33 @@ def listed(db: DB, key: str, library: str, item_id: int, token: str) -> tuple[in
     return doc_id, found[0], found[1]
 
 
+def _unconfirmed(
+    db: DB,
+    library: str,
+    item_id: int,
+    tag: str,
+    note: str = "undo sent, not confirmed by the service",
+) -> None:
+    # Relinquish ownership and retain the removal request together. Never replay it
+    # automatically, even if an external edit leaves the same tag on the title.
+    with db.tx() as c:
+        c.execute(
+            "UPDATE taps SET undone_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),"
+            " undo_note = ?"
+            " WHERE library = ? AND item_id = ? AND tag = ? AND added = 1 AND undone_at IS NULL",
+            (note, library, item_id, tag),
+        )
+        c.execute(
+            "INSERT OR IGNORE INTO pending_removals (library, item_id, tag) VALUES (?, ?, ?)",
+            (library, item_id, tag),
+        )
+
+
+def _check_removal(db: DB, library: str, item_id: int) -> None:
+    if item_id in allow.removals(db, library):
+        raise Refused(409, "Removal not confirmed. Check the tag in the service and reload.")
+
+
 def week(
     db: DB, client: TagClient, key: str, library: str, item_id: int, action: str, token: str
 ) -> Done:
@@ -155,6 +182,7 @@ def week(
         doc_id, _, item = listed(db, key, library, item_id, token)
         live = client.tagged()
         allow.reconcile(db, library, live)  # every tap this read shows gone, not only this title's
+        _check_removal(db, library, item_id)
         mine = settle(db, library, item_id, live)
         if mine and not mine["confirmed"]:
             raise Refused(
@@ -173,7 +201,7 @@ def week(
             except Unconfirmed:
                 # Sent but not seen to go: give up ownership, so a tag somebody adds back later
                 # can never be taken for this app's and removed by another Undo.
-                close_tap(db, mine["id"], "undo sent, not confirmed by the service")
+                _unconfirmed(db, library, item_id, mine["tag"])
                 raise
             close_tap(db, mine["id"], "undone")
             allow.set_tags(db, library, item_id, mine["tag"], False)
@@ -213,6 +241,7 @@ def allow_list(db: DB, client: TagClient, library: str, item_id: int, action: st
     with LOCK:
         live = client.tagged()
         allow.reconcile(db, library, live)
+        _check_removal(db, library, item_id)
         has = item_id in live.get(TAG_KEEP, frozenset())
         if action == "add":
             if has:
@@ -235,7 +264,7 @@ def allow_list(db: DB, client: TagClient, library: str, item_id: int, action: st
             client.remove(item_id, TAG_KEEP)
         except Unconfirmed:
             # Possibly gone: no tag that appears later may be taken for a This week Keep.
-            _release_keep(db, library, item_id, "removal on the allow list not confirmed")
+            _unconfirmed(db, library, item_id, TAG_KEEP, "removal on the allow list not confirmed")
             raise
         _record(db, library, item_id, "allow", "allow-remove", TAG_KEEP, False, None)
         _release_keep(db, library, item_id, "removed on the allow list")

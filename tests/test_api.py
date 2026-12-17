@@ -363,3 +363,30 @@ def test_the_words_a_phone_shows_are_the_servers():
     assert binned["badge"] == {"text": "In the recycle bin", "tone": "ok"}
     assert lists.deleted_status(binned, day)["tone"] == "ok"
     assert lists.deleted_badge({"kind": "dry", "in_bin": False})["tone"] == "warn"
+
+
+def test_unconfirmed_undo_stays_visible_until_gone_without_claiming_a_later_tag(env):
+    _, db, client, film, _ = env
+    load(client)
+    assert act(client, 105, "delete").status_code == 200
+    film.ignore.add(105)
+    assert act(client, 105, "undo").status_code == 502
+    assert "Removal not confirmed" in client.get("/").text
+
+    def kept():
+        rows = client.get("/api/v1/review?scope=kept").json()["entries"]
+        return next(i for i in rows if i["library"] == "film" and i["id"] == 105)
+
+    entry = kept()
+    assert entry["buttons"] == [] and entry["stand"] == "sent"
+    assert "cleanup-eligible is still present" in entry["standing"]["text"]
+    assert act(client, 105, "undo").status_code == 409
+    film.ignore.clear()
+    tagged = film.tags["cleanup-eligible"][1]
+    tagged.discard(105)
+    assert "Removal not confirmed" not in kept()["note"]
+    assert not db.one("SELECT * FROM pending_removals")
+    tagged.add(105)
+    assert kept()["buttons"] == []
+    assert act(client, 105, "undo").status_code == 200  # the phone accepts repeats as no-ops
+    assert 105 in tagged

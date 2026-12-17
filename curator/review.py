@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from . import buttons
+from . import allow, buttons
 from .arr import TAG_DELETE, TAG_KEEP, TagClient
 from .db import DB
 from .ingest import LOCK
@@ -97,7 +97,7 @@ def standing(view: dict, item: dict, section: str) -> str:
     answered without a tag, "wait" when it still needs an answer, "" when the list offers nothing
     to press for it. `view` is This week's view of its library."""
     item_id = item["id"]
-    if item_id in view["pending"]:
+    if item_id in view.get("removing", {}) or item_id in view["pending"]:
         # Not an answer yet: a tag that never lands leaves the title as it was, to be asked again.
         return "sent"
     live = view.get("live")
@@ -112,13 +112,23 @@ def standing(view: dict, item: dict, section: str) -> str:
     return stands(view["marks"].get(item_id), section, view["doc_id"]) or "wait"
 
 
+def goes_now(view: dict, item: dict, section: str, stand: str) -> bool:
+    """A pending removal is unanswered, but a live keep still holds the title back."""
+    kept = item["id"] in (view.get("live") or {}).get(TAG_KEEP, ())
+    return section == "going" and stand != "keep" and not kept
+
+
 def still_going(view: dict) -> list[dict]:
     """The going list less what a person has kept since the document was published.
 
     The document is a week's snapshot; a title kept from it is not deleted, so the
     headline count and size leave it out.
     """
-    return [i for i in view["doc"].get("going") or [] if standing(view, i, "going") != "keep"]
+    return [
+        i
+        for i in view["doc"].get("going") or []
+        if goes_now(view, i, "going", standing(view, i, "going"))
+    ]
 
 
 def in_order(view: dict, section: str) -> list[dict]:
@@ -220,7 +230,11 @@ def press(
         wanted = buttons.TAG_FOR.get(action)
         # (a press still waiting on the service is not done, and says so)
         landed = bool(tap and tap["confirmed"] and tap["tag"] == wanted)
-        repeat = (tap is None) if action == "undo" else landed
+        repeat = (
+            (tap is None and item_id not in allow.removals(db, library))
+            if action == "undo"
+            else landed
+        )
         if exc.status != 409 or not repeat:
             raise
 
@@ -257,6 +271,8 @@ def outlook(  # pylint: disable=too-many-arguments,too-many-positional-arguments
 ) -> dict[str, str] | None:
     """What happens to a title as things stand: the one line most likely to catch a person
     out. `state` is its card's note and tone."""
+    if state.get("removing"):
+        return {"text": state["note"], "tone": "warn"}
     if goes:
         verb = "would go" if rehearsal else "goes"
         lead = {

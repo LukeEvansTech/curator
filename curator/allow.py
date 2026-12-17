@@ -127,9 +127,26 @@ def refresh_all(
         raise
 
 
+def removals(db: DB, library: str) -> dict[int, str]:
+    """An unverified removal blocks another press on the same title."""
+    return {
+        row["item_id"]: row["tag"]
+        for row in db.all("SELECT item_id, tag FROM pending_removals WHERE library = ?", library)
+    }
+
+
 def reconcile(db: DB, library: str, live: dict[str, frozenset[int]]) -> int:
     """Close every open, confirmed tap whose tag a read has just shown to be gone, so Undo can
     never remove a tag somebody adds back later. Call only under LOCK, with a read taken in it."""
+    for item_id, tag in removals(db, library).items():
+        if item_id not in live.get(tag, frozenset()):
+            set_tags(db, library, item_id, tag, False)
+            db.run(
+                "DELETE FROM pending_removals WHERE library = ? AND item_id = ? AND tag = ?",
+                library,
+                item_id,
+                tag,
+            )
     closed = 0
     for tap in db.all(
         "SELECT id, item_id, tag FROM taps WHERE library = ? AND added = 1 AND confirmed = 1"
