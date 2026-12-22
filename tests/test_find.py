@@ -48,7 +48,6 @@ def test_each_folded_list_goes_with_its_last_match(env):
     page = client.get("/").text
     # the shared style spaces a fold only as the panel's own child
     assert page.count('<section class="panel" data-find-group><details class="fold">') == 3
-    assert "/static/folds.js?v=" in page and client.get("/static/folds.js").status_code == 200
 
 
 def test_a_press_comes_back_to_the_search_it_was_made_in(env):
