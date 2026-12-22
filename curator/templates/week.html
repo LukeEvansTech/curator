@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}This week{% endblock %}
 {% import "fieldkit_page.html" as fkp %}
-{% block head %}<script defer src="/static/folds.js?v={{ version | default("", true) | urlencode }}"></script>{% endblock %}
 {% block main %}
 {{ fkp.page_head("This week", level=1) }}
 {# Films run long on a phone, so the way to the other library stays in reach. #}
