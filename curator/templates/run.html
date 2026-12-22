@@ -53,9 +53,10 @@
 {% if singles %}{{ group('Other', singles.items()) }}{% endif %}
 
 {% if deleted %}
-<section class="panel">
+{{ fkp.finder("deleted", placeholder="Title or year") }}
+<section class="panel" id="deleted">
   {{ fkp.panel_head('Deleted' if run.mode == 'act' else 'Would have gone', deleted | length) }}
-  {% for a in deleted %}<div class="item"><div><b><a href="/title/{{ a.library }}/{{ a.item_id }}">{{ a.title }}{% if a.year %} ({{ a.year }}){% endif %}</a></b><small class="num">{{ a.size_gb | gb }}</small></div></div>{% endfor %}
+  {% for a in deleted %}<div class="item" data-q="{{ a.title }} {{ a.year or '' }}"><div><b><a href="/title/{{ a.library }}/{{ a.item_id }}">{{ a.title }}{% if a.year %} ({{ a.year }}){% endif %}</a></b><small class="num">{{ a.size_gb | gb }}</small></div></div>{% endfor %}
 </section>
 {% endif %}
 

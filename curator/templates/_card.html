@@ -3,7 +3,9 @@
 {% import "fieldkit_page.html" as fkp %}
 {% set st = card_state(v, item, section) %}
 {% set out = imdb_link(v.imdb.get(item.id, ''), item.title, item.year) %}
-<div class="item" id="{{ v.library }}-{{ item.id }}">
+{# searched by its words, not by its buttons, size or rating #}
+{% set origin = item | fact_list | selectattr(0, "equalto", "origin") | map(attribute=1) | join %}
+<div class="item" id="{{ v.library }}-{{ item.id }}" data-q="{{ [item.title, item.year, origin, item.reason, item.overview, st.note] | select | join(' ') }}">
   {{ poster(v.library, item.id, out) }}
   <div>
     <b><a href="/title/{{ v.library }}/{{ item.id }}">{{ item.title }}</a>{% if item.year %} <span class="muted">({{ item.year }})</span>{% endif %}</b>

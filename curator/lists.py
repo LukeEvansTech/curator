@@ -5,12 +5,22 @@ from __future__ import annotations
 import datetime as dt
 import json
 from typing import Any, Callable
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from fieldkit import pages as fk_pages
 
 from . import doubt
 from .db import DB, count_rows
 from .document import moment
+
+
+def searched(referer: str) -> str:
+    """The search a page had on when a button was pressed, as "?q=…": only its address holds it."""
+    try:
+        q = parse_qs(urlsplit(referer).query).get("q", [""])[0][:100]
+    except ValueError:
+        return ""
+    return f"?{urlencode({'q': q})}" if q else ""
 
 
 def notices(view: dict, when: Callable[[Any], str]) -> list[dict[str, Any]]:
@@ -43,22 +53,27 @@ def notices(view: dict, when: Callable[[Any], str]) -> list[dict[str, Any]]:
     return out
 
 
-def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int) -> dict[str, Any]:
+def deleted(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    db: DB, library: str, page_no: int, per_page: int, recycle_days: int, q: str = ""
+) -> dict[str, Any]:
     """One page of what the runs took, largest first, with the totals over every page. `library`
-    is a known library or empty for both."""
+    is a known library or empty for both. A search `q` narrows the rows, not the totals."""
     now = dt.datetime.now(dt.timezone.utc)
+    q = q.strip()[:100]
     where = "WHERE (? = '' OR a.library = ?)"
+    match = f"{where} AND found(?, a.title, a.year, a.reason)"
     count = count_rows(
-        db, f"SELECT count(*) FROM actions a {where}", library, library
-    )  # nosec B608
+        db, f"SELECT count(*) FROM actions a {match}", library, library, q  # nosec B608
+    )
     pg = fk_pages.pager(page_no, per_page, total=count)
     rows = []
     for r in db.all(
         "SELECT a.*, c.slug FROM actions a LEFT JOIN catalogue c"  # nosec B608
-        f" ON c.library = a.library AND c.id = a.item_id {where}"
+        f" ON c.library = a.library AND c.id = a.item_id {match}"
         " ORDER BY a.size_gb DESC, a.at DESC, a.id DESC LIMIT ? OFFSET ?",
         library,
         library,
+        q,
         per_page,
         pg.offset,
     ):
@@ -78,6 +93,7 @@ def deleted(db: DB, library: str, page_no: int, per_page: int, recycle_days: int
     return {
         "rows": rows,
         "library": library,
+        "q": q,
         "total": sums["gb"] if sums else 0,
         "deleted_n": sums["n"] if sums else 0,
         "count": count,

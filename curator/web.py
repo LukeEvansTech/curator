@@ -521,15 +521,15 @@ def create_app(
     # A browser asking for a missing page gets the shared not-found page, still a 404.
     pages.errors(app, tpl, version=s.version)
 
-    def live_or_none(library: str) -> dict[str, frozenset[int]] | None:
+    def live_or_none(library: str, fresh: bool = True) -> dict[str, frozenset[int]] | None:
         """The decision tags read now, or None when the service is unset or could not be read."""
         if not clients[library].configured:
             return None
         # fresh: one tag read per library per page, and a reload must show a change at once.
         # Under the lock (when free) the read also closes taps whose tag it shows gone.
-        held = ingest.LOCK.acquire(blocking=False)  # pylint: disable=consider-using-with
+        held = fresh and ingest.LOCK.acquire(blocking=False)  # pylint: disable=consider-using-with
         try:
-            tags = live(library, fresh=True)
+            tags = live(library, fresh)
             if held:
                 allow.reconcile(db, library, tags)
             return tags
@@ -677,7 +677,8 @@ def create_app(
             return problem(request, 502, f"Not done: {exc}")
         finally:
             live_cache.pop(library, None)
-        return RedirectResponse(f"/#{library}-{int(id)}", status_code=303)
+        q = lists.searched(request.headers.get("referer", ""))
+        return RedirectResponse(f"/{q}#{library}-{int(id)}", status_code=303)
 
     # --- runs ---
     # The shared page reads the allow-list refresh ledger; the engines' runs keep their own page.
@@ -865,18 +866,16 @@ def create_app(
         why = why if why in allow.WHY else ""
         adding = show == "all"  # the Add view: a search of the whole library, on the list or not
         q = q.strip()[:100]
-        sql = "SELECT * FROM catalogue WHERE (? = '' OR library = ?)"
-        args: list[Any] = [lib, lib]
-        if q:
-            sql += " AND title LIKE ? ESCAPE '\\'"
-            esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            args.append(f"%{esc}%")
+        sql = "SELECT * FROM catalogue WHERE (? = '' OR library = ?) AND found(?, title, year)"
         rows = []
-        now_tags = {lib_: live_or_none(lib_) for lib_ in LIBRARIES}
+        typed = request.headers.get("sec-fetch-dest") == "empty"  # so the last tags will do
+        now_tags = {lib_: live_or_none(lib_, not typed) for lib_ in LIBRARIES}
         ids = {lib_: imdb_ids(lib_) for lib_ in LIBRARIES}
         removing = {lib_: allow.removals(db, lib_) for lib_ in LIBRARIES}
         # The Add view lists nothing until it is searched: the whole library is not a list to read.
-        for r in db.all(sql + " ORDER BY title COLLATE NOCASE", *args) if q or not adding else ():
+        for r in (
+            db.all(sql + " ORDER BY title COLLATE NOCASE", lib, lib, q) if q or not adding else ()
+        ):
             row = overlay(allow.decode(r), now_tags[r["library"]])
             row["why"] = allow.reasons(row["library"], row)
             row["imdb_id"] = ids[row["library"]].get(row["id"], "")
@@ -938,9 +937,11 @@ def create_app(
 
     # --- deleted ---
     @app.get("/deleted", response_class=HTMLResponse)
-    def deleted(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
+    def deleted(
+        request: Request, library: str = "", q: str = "", page_no: int = Query(1, alias="page")
+    ):
         lib = library if library in LIBRARIES else ""
-        found = lists.deleted(db, lib, page_no, DELETED_PAGE, s.recycle_days)
+        found = lists.deleted(db, lib, page_no, DELETED_PAGE, s.recycle_days, q)
         return page(
             request,
             "deleted.html",

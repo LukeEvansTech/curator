@@ -5,10 +5,12 @@
 {% block main %}
 {% set sub %}What went and when, largest first. {{ deleted_n }} deleted in all, {{ total | gb }}. A deleted file stays in the {{ service.film }} or {{ service.tv }} recycle bin for {{ recycle_days }} days.{% endset %}
 {{ fkp.page_head("Deleted", level=1, sub=sub) }}
-<form class="panel filters" method="get" action="/deleted" aria-label="Filter">
+<form class="panel filters" method="get" action="/deleted" data-live="results" aria-label="Filter">
+  {{ fkp.text("q", "Search", q, "search", grow=true, placeholder="Title, year or reason", maxlength=100) }}
   {{ fkp.select("library", "Library", names.items(), library, "Both") }}
-  {{ fkp.buttons("/deleted" if library else "") }}
+  {{ fkp.buttons("/deleted" if q or library else "") }}
 </form>
+<div class="stack" id="results">
 {% if rows %}
 <div class="panel">
   {% for a in rows %}
@@ -27,6 +29,7 @@
 </div>
 {{ fkp.pager(pg, "/deleted", request.query_params, "entries") }}
 {% else %}
-<div class="panel">{{ fkp.empty("Nothing has been deleted, or no run has reported a deletion yet.") }}</div>
+<div class="panel">{% if q %}{{ fkp.empty("Nothing deleted matches “" ~ q ~ "”", "This searches " ~ names[library] ~ " only." if library else "Try less of the title.") }}{% else %}{{ fkp.empty("Nothing has been deleted, or no run has reported a deletion yet.") }}{% endif %}</div>
 {% endif %}
+</div>
 {% endblock %}
