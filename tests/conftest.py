@@ -20,11 +20,13 @@ from curator.web import create_app
 from fastapi.testclient import TestClient
 from fieldkit import net
 
-SHARED_SCRIPT = re.compile(r'<script defer src="/design/app\.js\?v=[^"]*"></script>')
+SHARED_SCRIPT = re.compile(
+    r'<script defer src="/(?:design/app|static/folds)\.js\?v=[^"]*"></script>'
+)
 
 
 def own(page: str) -> str:
-    """The page without the shared design script, the one script every page loads."""
+    """The page without its own scripts: the shared one, and the one that opens This week's folds."""
     return SHARED_SCRIPT.sub("", page)
 
 

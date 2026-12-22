@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}This week{% endblock %}
 {% import "fieldkit_page.html" as fkp %}
+{% block head %}<script defer src="/static/folds.js?v={{ version | default("", true) | urlencode }}"></script>{% endblock %}
 {% block main %}
 {{ fkp.page_head("This week", level=1) }}
 {# Films run long on a phone, so the way to the other library stays in reach. #}
@@ -8,7 +9,7 @@
   {% for v in views %}{% set n = v.going | length if v.doc else 0 %}<a href="#{{ v.library }}" aria-label="{{ names[v.library] }}, {{ n }} {{ 'going' if v.doc and v.doc.mode == 'act' else 'would go' }}">{{ names[v.library] }} <b class="num">{{ n }}</b></a>{% endfor %}
   <a href="/review" aria-label="Go through them one at a time, {{ left }} left">Review <b class="num">{{ left }}</b></a>
 </nav>
-{% if views | selectattr("doc") | list %}{{ fkp.finder("film tv", placeholder="Title, reason or who asked for it") }}{% endif %}
+{% if views | selectattr("doc") | list %}{{ fkp.finder("film tv", placeholder="Title, reason, synopsis or who asked") }}{% endif %}
 {% for v in views %}
 <section id="{{ v.library }}">
   <div class="stack">
@@ -49,27 +50,23 @@
   </section>
   {% endif %}
 
-  {% if doc.later or doc.kept or doc.deleted %}
-  <section class="panel">
     {% if doc.later %}
-    <div data-find-group>{% call fkp.fold("Later", doc.later | length) %}
+    <section class="panel" data-find-group>{% call fkp.fold("Later", doc.later | length) %}
       <div class="stack"><p class="muted">{{ list_notes.later }} <a href="/review?scope=later">Go through them one at a time</a>.</p>
       <div class="panel">{% for item in doc.later %}{% set section = 'later' %}{% include "_card.html" %}{% endfor %}</div></div>
-    {% endcall %}</div>
+    {% endcall %}</section>
     {% endif %}
     {% if doc.kept %}
-    <div data-find-group>{% call fkp.fold("Being kept for a year", doc.kept | length) %}
+    <section class="panel" data-find-group>{% call fkp.fold("Being kept for a year", doc.kept | length) %}
       <div class="stack"><p class="muted">The judge chose to keep these for a year, then judges them again. Keep forever adds cleanup-keep so no run deletes them; Delete instead marks them for the next run. <a href="/review?scope=kept">Go through them one at a time</a>.</p>
       <div class="panel">{% for item in doc.kept %}{% set section = 'kept' %}{% include "_card.html" %}{% endfor %}</div></div>
-    {% endcall %}</div>
+    {% endcall %}</section>
     {% endif %}
     {% if doc.deleted %}
-    <div data-find-group>{% call fkp.fold(('Would have gone' if rehearsal else 'Deleted') ~ ' last run', doc.deleted | length) %}
+    <section class="panel" data-find-group>{% call fkp.fold(('Would have gone' if rehearsal else 'Deleted') ~ ' last run', doc.deleted | length) %}
       <div class="panel">{% for item in doc.deleted %}{% set section = 'deleted' %}{% include "_card.html" %}{% endfor %}</div>
-    {% endcall %}</div>
+    {% endcall %}</section>
     {% endif %}
-  </section>
-  {% endif %}
   {% endif %}
   </div>
 </section>

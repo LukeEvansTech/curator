@@ -50,7 +50,7 @@ login, as on the pages. `GLOSSARY.md` defines the words used.
 | `GET /api/v1/week`                    | `/`        | Per library: headline, notices, `token`, and the Going, Needs you, Later lists  |
 | `GET /api/v1/review?scope=due`        | `/review`  | One list in the order it is asked, its tally, and what each other list has left |
 | `POST /api/v1/act`                    | `/review`  | One press; answers with the title's library as it now stands                    |
-| `GET /api/v1/deleted?library=&page=1` | `/deleted` | A page of 100, largest first, with the totals                                   |
+| `GET /api/v1/deleted?library=&q=`     | `/deleted` | A page of 100, largest first, with the totals; `q` searches every page          |
 | `GET /api/v1/answers/film`            | none       | Titles kept against a deletion proposal and titles let go, for the judge        |
 | `GET /api/v1/status`                  | `/runs`    | The app, its version, and how the allow-list refresh is going                   |
 | `GET /api/v1/runs?page=1`             | `/runs`    | The allow-list refreshes, newest first                                          |
