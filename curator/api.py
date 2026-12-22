@@ -275,10 +275,11 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         return {"library": library, **lists.answers(db, library)}
 
     @app.get("/api/v1/deleted")
-    def api_deleted(request: Request, library: str = "") -> dict:
+    def api_deleted(request: Request, library: str = "", q: str = "") -> dict:
         """What the runs took, largest first, a page at a time."""
         lib = library if library in LIBRARIES else ""
-        found = lists.deleted(db, lib, fk.page_number(request), DELETED_PAGE, s.recycle_days)
+        found = lists.deleted(db, lib, fk.page_number(request), DELETED_PAGE, s.recycle_days, q)
+        q = found["q"]
         links = {name: shown["imdb_ids"](name) for name in LIBRARIES}
         rows = []
         for row in found["rows"]:
@@ -316,15 +317,21 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
             "total_size": gb(found["total"]),
             "recycle_days": found["recycle_days"],
             "summary": (
-                f"{found['deleted_n']} deleted in all, {gb(found['total'])}. A deleted file"
+                f"{found['count']} matching “{q}”"
+                if q
+                else f"{found['deleted_n']} deleted in all, {gb(found['total'])}. A deleted file"
                 f" stays in the recycle bin for {found['recycle_days']} days."
             ),
             "empty": {
-                "title": "Nothing deleted",
+                "title": f"Nothing deleted matches “{q}”" if q else "Nothing deleted",
                 "text": (
-                    f"No run has reported a deletion for {names[lib]} yet."
-                    if lib
-                    else "No run has reported a deletion yet."
+                    (f"This searches {names[lib]} only." if lib else "Try less of the title.")
+                    if q
+                    else (
+                        f"No run has reported a deletion for {names[lib]} yet."
+                        if lib
+                        else "No run has reported a deletion yet."
+                    )
                 ),
             },
             # The same list under the names the first phone app reads. Remove them once no

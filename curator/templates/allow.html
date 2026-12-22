@@ -33,33 +33,37 @@
 {% set sub %}Every title the cleanup will not touch, as {{ service.film }} and {{ service.tv }} hold it.
 {% for k, r in refreshed.items() %}{{ names[k] }} read {% if r.at %}{{ fkp.when(r.at, true) }}{% else %}never{% endif %}{% if r and not r.ok %} ({{ fkp.badge('failed: ' ~ r.message, 'bad') }}){% endif %}{{ '; ' if not loop.last else '.' }}{% endfor %}{% endset %}
 {{ fkp.page_head("Allow list", level=1, sub=sub) }}
-{% for k in unread %}{{ fkp.notices([('bad', service[k] ~ ' could not be read just now. ' ~ names[k] ~ ' show their tags as of the last full read, which may be out of date.')]) }}{% endfor %}
-{{ fkp.filter_links("/allow", {}, "show", [("all", "Add a title")], "all" if adding else "", "On the list") }}
 {% set back = '/allow?' ~ ({'q': q, 'library': library, 'why': why, 'show': 'all' if adding else ''} | urlencode) %}
 
 {% if adding %}
-<form class="panel filters" method="get" action="/allow" aria-label="Find a title">
+<form class="panel filters" method="get" action="/allow" data-live="results" aria-label="Find a title">
   <input type="hidden" name="show" value="all">
-  {{ fkp.text("q", "Find a title", q, "search") }}
+  {{ fkp.text("q", "Find a title", q, "search", grow=true, placeholder="Title or year", maxlength=100) }}
   {{ fkp.select("library", "Library", names.items(), library, "Both") }}
   {{ fkp.buttons() }}
 </form>
+{% else %}
+<form class="panel filters" method="get" action="/allow" data-live="results" aria-label="Filter the allow list">
+  {{ fkp.text("q", "Search", q, "search", grow=true, placeholder="Title or year", maxlength=100) }}
+  {{ fkp.select("library", "Library", names.items(), library, "Both") }}
+  {{ fkp.select("why", "Why", whys.items(), why, "Any reason") }}
+  {{ fkp.buttons("/allow" if q or library or why else "") }}
+</form>
+{% endif %}
+<div class="stack" id="results">
+{% for k in unread %}{{ fkp.notices([('bad', service[k] ~ ' could not be read just now. ' ~ names[k] ~ ' show their tags as of the last full read, which may be out of date.')]) }}{% endfor %}
+{{ fkp.filter_links("/allow", {"q": q, "library": library}, "show", [("all", "Add a title")], "all" if adding else "", "On the list") }}
+{% if adding %}
 {% if not q %}
 <div class="panel">{% if counts.film or counts.tv %}{{ fkp.empty("Search for a title, then add it.", "An added title carries cleanup-keep, and no run deletes it.") }}{% else %}{{ fkp.empty("The libraries have not been read yet.", "Read them now from Ops.", "Ops", "/ops") }}{% endif %}</div>
 {% elif rows %}
 <p class="muted">{{ fkp.count(total, "title", sep=true) }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
 <div class="panel">{% for r in rows %}{{ entry(r, back, true) }}{% endfor %}</div>
 {% else %}
-<div class="panel">{{ fkp.empty("Nothing in the library matches.", "Try less of the title.") }}</div>
+<div class="panel">{{ fkp.empty("Nothing in the library matches “" ~ q ~ "”", "This searches " ~ names[library] ~ " only." if library else "Try less of the title.") }}</div>
 {% endif %}
 
 {% else %}
-<form class="panel filters" method="get" action="/allow" aria-label="Filter the allow list">
-  {{ fkp.text("q", "Search", q, "search") }}
-  {{ fkp.select("library", "Library", names.items(), library, "Both") }}
-  {{ fkp.select("why", "Why", whys.items(), why, "Any reason") }}
-  {{ fkp.buttons("/allow" if q or library or why else "") }}
-</form>
 {% if rows %}
 <p class="muted">{{ fkp.count(total, "title", sep=true) }}{% if total > cap %}, the first {{ cap }} shown; narrow the search{% endif %}.</p>
 {% set mine = rows | selectattr('mine') | list %}{% set rest = rows | rejectattr('mine') | list %}
@@ -77,8 +81,9 @@
 </section>
 {% endif %}
 {% else %}
-<div class="panel">{% if counts.film or counts.tv %}{{ fkp.empty("Nothing on the allow list matches.", "Clear the search, or look in Add a title.") }}{% else %}{{ fkp.empty("The libraries have not been read yet.", "Read them now from Ops.", "Ops", "/ops") }}{% endif %}</div>
+<div class="panel">{% if counts.film or counts.tv %}{{ fkp.empty("Nothing on the allow list matches" ~ (" “" ~ q ~ "”" if q else ""), "Clear the search and the filters, or look in Add a title.") }}{% else %}{{ fkp.empty("The libraries have not been read yet.", "Read them now from Ops.", "Ops", "/ops") }}{% endif %}</div>
 {% endif %}
 {% endif %}
+</div>
 <form method="post" action="/runs/now">{{ fkp.button("Read the libraries again") }}</form>
 {% endblock %}
