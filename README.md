@@ -45,15 +45,15 @@ JSON for the phone app, under `/api/v1`. Each endpoint is drawn from the view it
 from and worded by the same formatters, so the page and the phone say the same thing. There is no
 login, as on the pages. `GLOSSARY.md` defines the words used.
 
-| Endpoint                              | Page       | Gives                                                                           |
-| ------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
-| `GET /api/v1/week`                    | `/`        | Per library: headline, notices, `token`, and the Going, Needs you, Later lists  |
-| `GET /api/v1/review?scope=due`        | `/review`  | One list in the order it is asked, its tally, and what each other list has left |
-| `POST /api/v1/act`                    | `/review`  | One press; answers with the title's library as it now stands                    |
-| `GET /api/v1/deleted?library=&q=`     | `/deleted` | A page of 100, largest first, with the totals; `q` searches every page          |
-| `GET /api/v1/answers/film`            | none       | Titles kept against a deletion proposal and titles let go, for the judge        |
-| `GET /api/v1/status`                  | `/runs`    | The app, its version, and how the allow-list refresh is going                   |
-| `GET /api/v1/runs?page=1`             | `/runs`    | The allow-list refreshes, newest first                                          |
+| Endpoint                                 | Page       | Gives                                                                           |
+| ---------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| `GET /api/v1/week`                       | `/`        | Per library: headline, notices, `token`, and the Going, Needs you, Later lists  |
+| `GET /api/v1/review?scope=due`           | `/review`  | One list in the order it is asked, its tally, and what each other list has left |
+| `POST /api/v1/act`                       | `/review`  | One press; answers with the title's library as it now stands                    |
+| `GET /api/v1/deleted?library=&q=&page=1` | `/deleted` | A page of 100, largest first, with the totals; `q` searches every page          |
+| `GET /api/v1/answers/film`               | none       | Titles kept against a deletion proposal and titles let go, for the judge        |
+| `GET /api/v1/status`                     | `/runs`    | The app, its version, and how the allow-list refresh is going                   |
+| `GET /api/v1/runs?page=1`                | `/runs`    | The allow-list refreshes, newest first                                          |
 
 Status, runs, errors and lists have the shapes fieldkit's `api` module gives every app: an error is
 `{"error": "..."}`, and a list is `items`, `page`, `pages`, `per_page` and `total`. The deleted list

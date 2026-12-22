@@ -184,7 +184,7 @@ def create_app(
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
-        """Send a policy that loads nothing from elsewhere and runs only this site's own script file."""
+        """Send a policy that loads nothing from elsewhere and runs only this site's own scripts."""
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
