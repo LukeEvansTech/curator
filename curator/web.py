@@ -364,8 +364,7 @@ def create_app(
         last_document,
         gauges,
         last_success_name="last_document_timestamp_seconds",
-        # No schedule: the shared late rule sets it against the last success, which here is a
-        # document the engines send weekly, not the allow-list read this app schedules.
+        # No schedule: the last success here is a weekly document, not the read this app schedules.
         db=db,
         ledger=ledger,
     )
@@ -517,6 +516,7 @@ def create_app(
         items=("title", "titles"),  # as the Runs page words them
         noun="read",
         doing="Reading",
+        common=s.common,
     )
     # A browser asking for a missing page gets the shared not-found page, still a 404.
     pages.errors(app, tpl, version=s.version)
