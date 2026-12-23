@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import logging
 import os
 import sys
 from pathlib import Path
+
+from fieldkit import logs
 
 from . import allow, config, ingest
 from .db import DB, SCHEMA
@@ -28,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("path")
     sub.add_parser("refresh")
     a = ap.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logs.setup()
     s = config.load()
     db = DB(s.db_path, SCHEMA)
 
@@ -38,7 +39,8 @@ def main(argv: list[str] | None = None) -> int:
         from .web import create_app
 
         app = create_app(s, db, start_scheduler=True)
-        uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))  # nosec B104
+        port = int(os.environ.get("PORT", "8080"))
+        uvicorn.run(app, host="0.0.0.0", port=port, log_config=None)  # nosec B104
         return 0
     if a.cmd == "import":
         raw = Path(a.path).read_bytes()
