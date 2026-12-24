@@ -6,8 +6,8 @@ import html
 import re
 
 import pytest
-from conftest import publish, read_now, sample
-from curator import allow
+from conftest import publish, read_now, sample, token_of
+from curator import allow, buttons
 
 
 def words(page: str) -> str:
@@ -124,6 +124,27 @@ def test_a_malformed_press_is_refused_and_writes_nothing(loaded, press, status):
     done = client.post("/api/v1/allow", json=press)
     assert done.status_code == status and set(done.json()) == {"error"}
     assert film.writes() == [] and tv.writes() == []
+
+
+def test_a_press_made_during_a_long_library_read_gives_up_and_never_lands(loaded, monkeypatch):
+    db, client, film, _ = loaded
+    monkeypatch.setattr(buttons, "PRESS_WAIT", 0.05)
+    token = token_of(client, "film")
+    with buttons.LOCK:  # the read holds it
+        allow = act(client, 304, "remove")
+        week = {
+            action: client.post(
+                "/api/v1/act",
+                json={"library": "film", "id": 101, "action": action, "token": token},
+            )
+            for action in ("keep", "pass", "unmark")
+        }
+        page = client.post("/allow/act", data={"library": "film", "id": "304", "action": "remove"})
+    for answer in (allow, *week.values()):
+        assert answer.status_code == 503 and "Try again" in answer.json()["error"]
+    assert page.status_code == 503
+    assert film.writes() == [] and db.all("SELECT 1 FROM taps") == []
+    assert act(client, 304, "remove").status_code == 200  # the lock was left free
 
 
 def test_a_press_too_large_to_be_one_is_refused(loaded):
