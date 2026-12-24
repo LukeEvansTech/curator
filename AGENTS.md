@@ -44,6 +44,7 @@ allow-list read: see "Different from the other apps".
 - Deployed on the home cluster as `curator`, which alerts on
   `curator_last_document_timestamp_seconds` from `GET /metrics`. The cluster runs the image of the
   latest `v*` tag: a merge to `main` deploys nothing until a tag is pushed and the pin PR merges.
+  `deploy/release.sh <version> --yes` tags, waits for the image and opens that PR.
 - Before pushing: `python -m pytest -q`, then black, isort, flake8, pylint, ruff and mypy with the
   configs in `.github/linters/` (super-linter runs the same).
 
