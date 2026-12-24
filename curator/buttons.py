@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -25,9 +26,10 @@ TAG_FOR = {"keep": TAG_KEEP, "delete": TAG_DELETE}
 # An add the service took but had not shown is this app's only if the tag appears within this
 # long of the press; after that the tag could as well be somebody else's, so it is never undone.
 PENDING_GRACE = dt.timedelta(minutes=2)
-# Seconds a press waits for its turn. The phone gives up on a press after 20 and says it failed,
-# so one that has not begun by now must not land later; the rest is for the tag change itself.
+# The phone gives up on a press after 20 seconds and says it failed, so none may land later:
+# seconds a press waits for its turn, and then until its tag change must have been sent.
 PRESS_WAIT = 5
+PRESS_LIMIT = 15
 
 
 class Refused(Exception):
@@ -41,11 +43,13 @@ class Refused(Exception):
 
 @contextmanager
 def turn():
-    """LOCK for one press, or a refusal when a library read or a publish keeps it."""
+    """LOCK for one press, or a refusal when a library read or a publish keeps it. Gives the
+    time by which the press must have sent its tag change."""
+    by = time.monotonic() + PRESS_LIMIT
     if not LOCK.acquire(timeout=PRESS_WAIT):  # pylint: disable=consider-using-with
         raise Refused(503, "Not done: the library is being read. Try again in a minute.")
     try:
-        yield
+        yield by
     finally:
         LOCK.release()
 
@@ -193,7 +197,7 @@ def week(
         raise Refused(400, "That button does not exist.")
     if not client.configured:
         raise Refused(503, "The service for this library is not configured.")
-    with turn():  # from the document check to the tag change: a publish cannot slip between
+    with turn() as by:  # from the document check to the tag change: a publish cannot slip between
         doc_id, _, item = listed(db, key, library, item_id, token)
         live = client.tagged()
         allow.reconcile(db, library, live)  # every tap this read shows gone, not only this title's
@@ -212,7 +216,7 @@ def week(
             if not mine:
                 raise Refused(409, "There is nothing of this app's to undo on that title.")
             try:
-                client.remove(item_id, mine["tag"])
+                client.remove(item_id, mine["tag"], by)
             except Unconfirmed:
                 # Sent but not seen to go: give up ownership, so a tag somebody adds back later
                 # can never be taken for this app's and removed by another Undo.
@@ -231,7 +235,7 @@ def week(
             # Already tagged elsewhere: nothing to add, and nothing this app may later undo.
             return Done(f"It already carries {tag}.", False)
         try:
-            client.add(item_id, tag)
+            client.add(item_id, tag, by)
         except Unconfirmed:
             # Taken but not shown yet: pending, and this app's only if it lands soon (settle).
             _record(db, library, item_id, "week", action, tag, True, doc_id, confirmed=False)
@@ -253,7 +257,7 @@ def allow_list(db: DB, client: TagClient, library: str, item_id: int, action: st
         raise Refused(404, "That title is not in the library as last read. Refresh the list.")
     if not client.configured:
         raise Refused(503, "The service for this library is not configured.")
-    with turn():
+    with turn() as by:
         live = client.tagged()
         allow.reconcile(db, library, live)
         _check_removal(db, library, item_id)
@@ -263,7 +267,7 @@ def allow_list(db: DB, client: TagClient, library: str, item_id: int, action: st
                 allow.set_tags(db, library, item_id, TAG_KEEP, True)
                 return Done(f"It already carries {TAG_KEEP}.", False)
             try:
-                client.add(item_id, TAG_KEEP)
+                client.add(item_id, TAG_KEEP, by)
             except Unconfirmed:
                 clear_mark(db, library, item_id)  # possibly on: the tag, not the mark, answers
                 raise
@@ -276,7 +280,7 @@ def allow_list(db: DB, client: TagClient, library: str, item_id: int, action: st
             allow.set_tags(db, library, item_id, TAG_KEEP, False)
             return Done(f"It does not carry {TAG_KEEP}.", False)
         try:
-            client.remove(item_id, TAG_KEEP)
+            client.remove(item_id, TAG_KEEP, by)
         except Unconfirmed:
             # Possibly gone: no tag that appears later may be taken for a This week Keep.
             _unconfirmed(db, library, item_id, TAG_KEEP, "removal on the allow list not confirmed")

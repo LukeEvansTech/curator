@@ -9,6 +9,7 @@ so no caller can widen what this app is able to write.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -251,7 +252,7 @@ class TagClient:
             raise ArrError(f"{self.service.name} has no usable id for the tag {label}")
         return tag_id
 
-    def _apply(self, item_id: int, label: str, mode: str) -> None:
+    def _apply(self, item_id: int, label: str, mode: str, by: float) -> None:
         """Add or remove one tag on one title, then confirm it by reading the tags back.
 
         The editor endpoint acknowledges before it has done anything, so its answer is not
@@ -264,6 +265,8 @@ class TagClient:
         if _int(item_id) is None or item_id <= 0:
             raise ValueError(f"{item_id!r} is not a title id")
         tag_id = self._tag_id(label)
+        if time.monotonic() > by:
+            raise ArrError(f"{self.service.name} was too slow. Try again in a minute.")
         try:
             self._send(
                 "PUT",
@@ -289,8 +292,9 @@ class TagClient:
             f"{'land' if mode == 'add' else 'go'}"
         )
 
-    def add(self, item_id: int, label: str) -> None:
-        self._apply(item_id, label, "add")
+    def add(self, item_id: int, label: str, by: float = math.inf) -> None:
+        """``by`` is the ``time.monotonic()`` after which the change is no longer sent."""
+        self._apply(item_id, label, "add", by)
 
-    def remove(self, item_id: int, label: str) -> None:
-        self._apply(item_id, label, "remove")
+    def remove(self, item_id: int, label: str, by: float = math.inf) -> None:
+        self._apply(item_id, label, "remove", by)

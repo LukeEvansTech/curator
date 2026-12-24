@@ -147,6 +147,14 @@ def test_a_press_made_during_a_long_library_read_gives_up_and_never_lands(loaded
     assert act(client, 304, "remove").status_code == 200  # the lock was left free
 
 
+def test_a_press_the_service_was_too_slow_for_is_not_sent(loaded, monkeypatch):
+    db, client, film, _ = loaded
+    monkeypatch.setattr(buttons, "PRESS_LIMIT", -1)  # the reads before the change took too long
+    slow = act(client, 304, "remove")
+    assert slow.status_code == 502 and "too slow" in slow.json()["error"]
+    assert film.writes() == [] and db.all("SELECT 1 FROM taps") == []
+
+
 def test_a_press_too_large_to_be_one_is_refused(loaded):
     _, client, film, _ = loaded
     press = '{"library": "film", "id": 101, "action": "add"' + " " * 5000 + "}"
