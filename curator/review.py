@@ -14,7 +14,6 @@ from typing import Any, Callable
 from . import allow, buttons
 from .arr import TAG_DELETE, TAG_KEEP, TagClient
 from .db import DB
-from .ingest import LOCK
 
 # The lists a person can go through, and the sections of a document each one holds.
 SCOPES = {"due": ("going", "needs_you"), "later": ("later",), "kept": ("kept",)}
@@ -196,7 +195,7 @@ def mark(db: DB, key: str, library: str, item_id: int, kind: str, token: str) ->
     """Record a pass or a put-off for a title on the latest list."""
     if kind not in MARKS:
         raise buttons.Refused(400, "That button does not exist.")
-    with LOCK:  # the document a press was drawn from is still the latest when the mark lands
+    with buttons.turn():  # the document pressed from is still the latest when the mark lands
         doc_id, section, item = buttons.listed(db, key, library, item_id, token)
         db.run(
             "INSERT INTO reviews (library, item_id, mark, section, proposed_at, document_id)"
@@ -317,7 +316,7 @@ def tally(entries: list[dict]) -> dict[str, int]:
 
 def unmark(db: DB, key: str, library: str, item_id: int, token: str) -> None:
     """Take a pass or a put-off back, so the title waits for an answer again."""
-    with LOCK:
+    with buttons.turn():
         buttons.listed(db, key, library, item_id, token)
         buttons.clear_mark(db, library, item_id)
 
