@@ -13,8 +13,9 @@ allow-list read: see "Different from the other apps".
   `summary`; every field in it stays optional. A `kept` entry may offer `keep` as well as
   `delete`: the judge keeps for a year, so its Keep is labelled Keep forever.
 - Layout: `document.py` (validation, pure), `ingest.py` (document into tables), `buttons.py` (the
-  only tag writes), `arr.py` (the only network code, sent through fieldkit's `net.request`), `allow.py` (allow list), `web.py` and
-  `templates/` (pages), `db.py` (schema).
+  only tag writes), `arr.py` (the only network code, sent through fieldkit's `net.request`), `allow.py` (allow list), `views.py`
+  (what the pages and the phone show), `text.py` (its wording), `web.py` and `templates/` (pages),
+  `posters.py`, `db.py` (schema).
 - One at a time: `/review` asks about the first title in a list that still needs an answer
   (`review.py`; lists are `due`, `later`, `kept`). Keep and Delete instead go through
   `buttons.week`, so they are This week's own presses. A pass and a put-off change no tag and are

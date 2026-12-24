@@ -2,21 +2,15 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import hmac
 import json
 import logging
-import math
-import os
-import tempfile
 import threading
-import time
-import urllib.parse
 from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Form, Query, Request
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -25,36 +19,33 @@ from fastapi.responses import (
 )
 from fastapi.templating import Jinja2Templates
 from fieldkit import api as fk_api
-from fieldkit import design, guard, images, metrics, net, pages
+from fieldkit import design, guard, metrics, net, pages
 from fieldkit import runs as fk_runs
 from fieldkit import scheduler
 from fieldkit.metrics import Family
 from starlette.concurrency import run_in_threadpool
 
-from . import allow, api, buttons, doubt, ingest, lists, review
+from . import allow, api, buttons, doubt, ingest, lists, posters, review
 from .arr import (
-    POSTER_WIDTHS,
     TAG_DELETE,
     TAG_KEEP,
     ArrError,
     TagClient,
-    image_type,
     radarr,
     sonarr,
 )
 from .config import Settings
 from .db import DB, SCHEMA, count_rows, latest_doc, ledger
 from .document import JUDGE_FIELDS, LIBRARIES, Invalid, find, moment, normalise, sign
+from .text import cap_text, fact_list, gb, imdb_fact, imdb_link, service_link
+from .views import SERVICE, Views, card_state, overlay
 
 log = logging.getLogger(__name__)
 HERE = Path(__file__).resolve().parent
 NAMES = {"film": "Films", "tv": "TV"}
-SERVICE = {"film": "Radarr", "tv": "Sonarr"}
-ORIGINS = {"feed": "added by a list", "requested": "requested", "unknown": "origin unknown"}
 BYLINE = {"judge": "Judge", "engine": "Could not be assessed", "person": "You"}
 SIGNATURE_HEADER = "x-curator-signature"
 SHOWN_JUDGE = {name for names in JUDGE_FIELDS.values() for name in names}
-LIVE_TTL = 10.0  # seconds a read of the live tags serves a page before it is read again
 ALLOW_PAGE = 300  # rows the allow list shows at once
 DELETED_PAGE = 100  # rows a page of /deleted shows
 RUNS_PAGE = 50  # runs a page of /runs shows
@@ -65,89 +56,11 @@ TABS = [
     ("ops", "Ops", "/ops"),
     ("runs", "Runs", "/runs"),  # last, as in every app
 ]
-IMDB = "https://www.imdb.com"
-POSTER_SECONDS = 7 * 86400  # how long a browser keeps a poster this app holds
-NO_POSTER_SECONDS = 3600  # and how long it takes the placeholder for an answer
-NO_POSTER = "/static/poster.svg"
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
     "img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; "
     "connect-src 'self'; frame-ancestors 'none'"
 )
-
-
-def gb(v: Any) -> str:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return ""
-    if not math.isfinite(f):
-        return ""
-    return f"{f / 1000:,.2f} TB" if f >= 1000 else f"{f:,.1f} GB"
-
-
-def cap_text(cap: Any) -> str:
-    """The run's deletion cap as This week words it, on the page and on the phone."""
-    return f"at most {cap} {'title' if cap == 1 else 'titles'} a run"
-
-
-def imdb_fact(item: dict) -> str:
-    """The rating as the IMDb link says it; plain "IMDb" when the record has no score."""
-    if item.get("imdb_score") is None:
-        return "IMDb"
-    votes = f" on {int(item['imdb_votes']):,} votes" if item.get("imdb_votes") is not None else ""
-    return f"IMDb {float(item['imdb_score']):.1f}{votes}"
-
-
-def fact_list(item: dict) -> list[tuple[str, str]]:
-    """Size, plays and origin, each with its kind; a fact the record lacks is left out."""
-    parts = []
-    if item.get("size_gb") is not None:
-        parts.append(("size", gb(item["size_gb"])))
-    if item.get("plays") is not None:
-        n = int(item["plays"])
-        parts.append(("plays", f"{n} play{'' if n == 1 else 's'}"))
-    if item.get("finished_by"):
-        parts.append(("plays", f"finished by {int(item['finished_by'])}"))
-    origin = ORIGINS.get(item.get("origin") or "", "")
-    if item.get("origin") == "requested" and item.get("requested_by"):
-        origin = f"requested by {item['requested_by']}"
-    if origin:
-        parts.append(("origin", origin))
-    return parts
-
-
-def imdb_link(imdb_id: str, title: Any, year: Any) -> str:
-    """The title's IMDb page when its id is known, else IMDb's own title search for it."""
-    if imdb_id:
-        return f"{IMDB}/title/{imdb_id}/"
-    query = f"{title} {year}" if year else str(title)
-    return f"{IMDB}/find/?" + urllib.parse.urlencode({"q": query, "s": "tt"})
-
-
-def keep_file(path: Path, data: bytes) -> None:
-    """Write beside the target, then rename, so a reader never meets half a poster. A volume
-    that cannot be written costs only the next fetch."""
-    name = ""
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-            name = tmp.name
-            tmp.write(data)
-        os.replace(name, path)
-    except OSError as exc:
-        log.warning("poster %s could not be kept: %s", path.name, exc)
-        if name:
-            Path(name).unlink(missing_ok=True)
-
-
-def service_link(s: Settings, library: str, slug: str) -> str:
-    """The title's page in Radarr or Sonarr, when a browser-facing base URL is set."""
-    base = s.link_base(library)
-    if not base or not slug:
-        return ""
-    kind = "movie" if library == "film" else "series"
-    return f"{base}/{kind}/{urllib.parse.quote(slug, safe='')}"
 
 
 def default_clients(s: Settings) -> dict[str, TagClient]:
@@ -180,7 +93,7 @@ def create_app(
     design.static(app, HERE / "static")
     design.mount(app)
     tz = ZoneInfo(s.timezone)
-    live_cache: dict[str, tuple[float, dict[str, frozenset[int]]]] = {}
+    reads = Views(s, db, clients)
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
@@ -240,19 +153,6 @@ def create_app(
         return page(
             request, "problem.html", status=status, status_code=status, message=message, back=back
         )
-
-    def imdb_ids(library: str) -> dict[int, str]:
-        """Every IMDb id on record for a library, by the service's id for the title."""
-        rows = db.all("SELECT id, imdb_id FROM links WHERE library = ?", library)
-        return {r["id"]: r["imdb_id"] for r in rows}
-
-    def live(library: str, fresh: bool = False) -> dict[str, frozenset[int]]:
-        cached = live_cache.get(library)
-        if cached and not fresh and time.monotonic() - cached[0] < LIVE_TTL:
-            return cached[1]
-        tags = clients[library].tagged()
-        live_cache[library] = (time.monotonic(), tags)
-        return tags
 
     def refresh_all(trigger: str = "schedule") -> dict[str, str] | Literal[False]:
         return allow.refresh_all(db, {lib: clients[lib] for lib in LIBRARIES}, trigger, s.common)
@@ -370,141 +270,16 @@ def create_app(
     )
 
     # --- This week ---
-    def week_view(library: str, links: bool = True) -> dict:
-        latest = latest_doc(db, library)
-        view: dict[str, Any] = {"library": library, "doc": None, "live": None, "error": ""}
-        if latest is None:
-            return view
-        doc_id, doc = latest
-        view.update(
-            doc=doc, doc_id=doc_id, token=buttons.form_token(s.key(library), library, doc_id)
-        )
-        at = moment(doc["generated_at"])
-        view["stale"] = bool(at and (dt.datetime.now(dt.UTC) - at).days >= s.stale_days)
-        view["run_key"] = ingest.run_key(doc, doc_id)
-        view["imdb"] = imdb_ids(library) if links else {}
-        view["marks"] = review.marks(db, library)
-        try:
-            view["likely"] = lists.keep_chances(db, library, doc)
-        except Exception:  # pylint: disable=broad-exception-caught
-            # The order is a convenience: a fault in it must never take a page down.
-            log.exception("could not estimate the keeps for %s", library)
-            view["likely"] = {}
-        ids = {i["id"] for k in ("going", "later", "kept", "needs_you") for i in doc.get(k) or []}
-        # Taps are reconciled with the tags (a pending add confirmed, a removed tag's tap closed)
-        # only under the lock the buttons hold and on a read taken inside it, so an older read
-        # can never close a tap a press has just recorded. When a press holds the lock, the page
-        # shows the taps as they stand and the next load reconciles.
-        reconciled = ingest.LOCK.acquire(blocking=False)  # pylint: disable=consider-using-with
-        try:
-            try:
-                view["live"] = live(library, fresh=reconciled)
-            except ArrError as exc:
-                view["error"] = str(exc)
-            if reconciled and view["live"] is not None:
-                allow.reconcile(db, library, view["live"])  # off-list titles' taps too
-            view["removing"] = allow.removals(db, library)
-            # One read finds the few titles with a press still open; only those are settled.
-            open_taps = db.all(
-                "SELECT DISTINCT item_id FROM taps WHERE library = ? AND page = 'week'"
-                " AND added = 1 AND undone_at IS NULL",
-                library,
-            )
-            taps = {}
-            for item_id in ids.intersection(row["item_id"] for row in open_taps):
-                if reconciled and view["live"] is not None:
-                    taps[item_id] = buttons.settle(db, library, item_id, view["live"])
-                else:
-                    taps[item_id] = buttons.open_tap(db, library, item_id)
-        finally:
-            if reconciled:
-                ingest.LOCK.release()
-        mine, pending = {}, {}
-        for item_id, tap in taps.items():
-            if tap and not tap["confirmed"]:
-                pending[item_id] = tap["tag"]
-            elif tap:
-                mine[item_id] = tap["tag"]
-        view["mine"], view["pending"] = mine, pending
-        view["going"] = review.still_going(view)
-        return view
-
-    def card_state(view: dict, item: dict, section: str) -> dict:
-        """What a card says about its tags, and which buttons it offers."""
-        if section == "deleted":
-            return {"note": "", "buttons": []}
-        lv = view.get("live")
-        has_keep = lv is not None and item["id"] in lv.get(TAG_KEEP, frozenset())
-        has_del = lv is not None and item["id"] in lv.get(TAG_DELETE, frozenset())
-        if tag := view.get("removing", {}).get(item["id"]):
-            seen = (
-                "still present"
-                if lv is not None and item["id"] in lv.get(tag, ())
-                else "not verified"
-            )
-            service = SERVICE[view["library"]]
-            return {
-                "note": f"Removal not confirmed. {tag} is {seen}. Check the tag in {service} and reload.",
-                "removing": True,
-                "tone": "",
-                "buttons": [],
-            }
-        if item["id"] in view["pending"]:
-            return {
-                "note": f"Sent to {SERVICE[view['library']]}; waiting for it to show. Reload in a minute.",
-                "tone": "",
-                "buttons": [],
-            }
-        mine = view["mine"].get(item["id"])
-        if mine and lv is not None and item["id"] not in lv.get(mine, frozenset()):
-            mine = None
-        if mine == TAG_KEEP:
-            return {
-                "note": "Kept. It will not be deleted.",
-                "tone": "kept",
-                "buttons": [("undo", "Undo")],
-            }
-        if mine == TAG_DELETE and has_keep:
-            # cleanup-keep outranks cleanup-eligible in the engines' plan
-            return {
-                "note": f"Kept: it carries {TAG_KEEP}, which outranks this app's Delete instead.",
-                "tone": "kept",
-                "buttons": [("undo", "Undo Delete instead")],
-            }
-        if mine == TAG_DELETE:
-            return {
-                "note": "Marked for deletion at the next run.",
-                "tone": "gone",
-                "buttons": [("undo", "Undo")],
-            }
-        if has_keep:
-            return {
-                "note": f"Kept: it carries {TAG_KEEP}, set outside this app.",
-                "tone": "kept",
-                "buttons": [],
-            }
-        out: dict[str, Any] = {"note": "", "buttons": []}
-        if has_del:
-            out.update(
-                note=f"Marked for deletion: it carries {TAG_DELETE}, set outside this app.",
-                tone="gone",
-            )
-        if "keep" in item["actions"]:
-            # The judge already keeps these for a year; this Keep is the lasting one.
-            out["buttons"].append(("keep", "Keep forever" if section == "kept" else "Keep"))
-        if "delete" in item["actions"] and not has_del:
-            out["buttons"].append(("delete", "Delete instead"))
-        return out
-
     tpl.env.globals["card_state"] = card_state
     shown = {
         **tpl.env.filters,
         **tpl.env.globals,
-        "imdb_ids": imdb_ids,
+        "imdb_ids": reads.imdb_ids,
         "when": when,
         "day": day,
     }
-    api.attach(app, s, db, clients, week_view, shown, live_cache)
+    api.attach(app, s, db, clients, reads.week_view, shown, reads.live_cache)
+    posters.attach(app, s, clients)
     # The two routes every app's phone screen reads, over the allow-list refresh ledger.
     fk_api.mount(
         app,
@@ -521,37 +296,11 @@ def create_app(
     # A browser asking for a missing page gets the shared not-found page, still a 404.
     pages.errors(app, tpl, version=s.version)
 
-    def live_or_none(library: str, fresh: bool = True) -> dict[str, frozenset[int]] | None:
-        """The decision tags read now, or None when the service is unset or could not be read."""
-        if not clients[library].configured:
-            return None
-        # fresh: one tag read per library per page, and a reload must show a change at once.
-        # Under the lock (when free) the read also closes taps whose tag it shows gone.
-        held = fresh and ingest.LOCK.acquire(blocking=False)  # pylint: disable=consider-using-with
-        try:
-            tags = live(library, fresh)
-            if held:
-                allow.reconcile(db, library, tags)
-            return tags
-        except ArrError:
-            return None
-        finally:
-            if held:
-                ingest.LOCK.release()
-
-    def overlay(row: dict, tags: dict[str, frozenset[int]] | None) -> dict:
-        """A cached title with the two decision tags as the service holds them now, so a change
-        made since the last full read (here or elsewhere) shows on the next page load."""
-        if tags is not None:
-            held = set(row["tags"]) - {TAG_KEEP, TAG_DELETE}
-            row["tags"] = sorted(held | {t for t in (TAG_KEEP, TAG_DELETE) if row["id"] in tags[t]})
-        return row
-
     # --- one at a time ---
     @app.get("/review", response_class=HTMLResponse)
     def review_page(request: Request, scope: str = "", last: str = ""):
         scope = scope if scope in review.SCOPES else "due"
-        views = {lib: week_view(lib, links=False) for lib in LIBRARIES}
+        views = {lib: reads.week_view(lib, links=False) for lib in LIBRARIES}
         entries = review.queue(views, scope)
         waiting = [e for e in entries if e["stand"] == "wait"]
         tally = review.tally(entries)
@@ -631,7 +380,7 @@ def create_app(
         except ArrError as exc:
             return problem(request, 502, f"Not done: {exc}", back=back)
         finally:
-            live_cache.pop(library, None)
+            reads.live_cache.pop(library, None)
         if action not in ("undo", "unmark"):
             back += f"{'&' if '?' in back else '?'}last={library}-{item_id}"
         return RedirectResponse(back, status_code=303)
@@ -646,7 +395,7 @@ def create_app(
 
     @app.get("/", response_class=HTMLResponse)
     def week(request: Request):
-        views = {lib: week_view(lib) for lib in LIBRARIES}
+        views = {lib: reads.week_view(lib) for lib in LIBRARIES}
         return page(
             request,
             "week.html",
@@ -676,7 +425,7 @@ def create_app(
         except ArrError as exc:
             return problem(request, 502, f"Not done: {exc}")
         finally:
-            live_cache.pop(library, None)
+            reads.live_cache.pop(library, None)
         q = lists.searched(request.headers.get("referer", ""))
         return RedirectResponse(f"/{q}#{library}-{int(id)}", status_code=303)
 
@@ -781,7 +530,7 @@ def create_app(
         c = db.one("SELECT * FROM catalogue WHERE library = ? AND id = ?", library, item_id)
         if not t and not c:
             raise pages.not_found("Title not found", "Open This week", "/")
-        now_tags = live_or_none(library) if c else None
+        now_tags = reads.live_or_none(library) if c else None
         cat = overlay(allow.decode(c), now_tags) if c else None
         latest = latest_doc(db, library)
         on_list = find(latest[1], item_id) if latest else None
@@ -818,47 +567,6 @@ def create_app(
             tags_live=now_tags is not None,
         )
 
-    # --- posters ---
-    @app.get("/poster/{library}/{item_id}")
-    def poster(request: Request, library: str, item_id: int, w: int = POSTER_WIDTHS[0]):
-        """One title's poster, from this app's own address so the page loads nothing from
-        elsewhere. Fetched from the service once and then kept, so a title that has left the
-        library still shows the poster it had. No poster: the placeholder."""
-        if library not in LIBRARIES or not 0 < item_id < 10**15:
-            raise HTTPException(404, "poster not found")
-        width = w if w in POSTER_WIDTHS else POSTER_WIDTHS[0]
-        folder = s.data_dir / "posters" / library
-
-        def kept(size: int) -> tuple[bytes, str]:
-            try:
-                data = (folder / f"{item_id}-{size}").read_bytes()
-            except OSError:
-                data = b""
-            return data, image_type(data[:16])
-
-        data, kind = kept(width)
-        wait = POSTER_SECONDS
-        if not kind:
-            wait = NO_POSTER_SECONDS
-            try:
-                found = clients[library].poster(item_id, width)
-            except ArrError:
-                found, wait = None, 0  # no answer is not "no poster": ask again on the next view
-            if found:
-                data, kind = found
-                wait = POSTER_SECONDS
-                keep_file(folder / f"{item_id}-{width}", data)
-            else:
-                # Gone from the service, or no answer: the other width, kept earlier, still shows it.
-                data, kind = next((p for p in map(kept, POSTER_WIDTHS) if p[1]), (b"", ""))
-        if not kind:
-            cache = f"private, max-age={wait}" if wait else "no-store"
-            # the version in the address is what lets a browser keep the file
-            where = f"{NO_POSTER}?v={s.version}"
-            return RedirectResponse(where, status_code=302, headers={"Cache-Control": cache})
-        # checked again after `wait`, at once when the service gave no answer; unchanged is a 304
-        return images.response(request, data, max_age=wait, media_type=kind)
-
     # --- allow list ---
     @app.get("/allow", response_class=HTMLResponse)
     def allow_page(request: Request, library: str = "", q: str = "", why: str = "", show: str = ""):
@@ -869,8 +577,8 @@ def create_app(
         sql = "SELECT * FROM catalogue WHERE (? = '' OR library = ?) AND found(?, title, year)"
         rows = []
         typed = request.headers.get("sec-fetch-dest") == "empty"  # so the last tags will do
-        now_tags = {lib_: live_or_none(lib_, not typed) for lib_ in LIBRARIES}
-        ids = {lib_: imdb_ids(lib_) for lib_ in LIBRARIES}
+        now_tags = {lib_: reads.live_or_none(lib_, not typed) for lib_ in LIBRARIES}
+        ids = {lib_: reads.imdb_ids(lib_) for lib_ in LIBRARIES}
         removing = {lib_: allow.removals(db, lib_) for lib_ in LIBRARIES}
         # The Add view lists nothing until it is searched: the whole library is not a list to read.
         for r in (
@@ -926,7 +634,7 @@ def create_app(
         except ArrError as exc:
             return problem(request, 502, f"Not done: {exc}")
         finally:
-            live_cache.pop(library, None)
+            reads.live_cache.pop(library, None)
         # Back to the same filtered view; only a path on this site, never another host.
         target = (
             back
@@ -948,7 +656,7 @@ def create_app(
             nav="deleted",
             **found,
             pg=pages.pager(found["page_no"], DELETED_PAGE, total=found["count"]),
-            links={lib_: imdb_ids(lib_) for lib_ in LIBRARIES},
+            links={lib_: reads.imdb_ids(lib_) for lib_ in LIBRARIES},
         )
 
     # --- ops ---
@@ -968,7 +676,7 @@ def create_app(
                 for t in json.loads(r["tags"]):
                     if t in ("keep", "keep-review", TAG_KEEP, TAG_DELETE):
                         held[t] = held.get(t, 0) + 1
-            now_tags = live_or_none(lib)  # fresh, and reconciles taps under the lock
+            now_tags = reads.live_or_none(lib)  # fresh, and reconciles taps under the lock
             tags_live = {k: len(v) for k, v in now_tags.items()} if now_tags is not None else None
             if not clients[lib].configured:
                 error = f"{SERVICE[lib]} is not configured"

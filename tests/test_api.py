@@ -2,7 +2,7 @@
 
 from conftest import HOSTILE, publish, read_now, sample
 from curator import lists, review
-from curator.web import cap_text
+from curator.text import cap_text
 from fieldkit import pages
 
 
@@ -74,7 +74,11 @@ def test_a_title_reads_as_its_card_does(env):
     assert gator["poster"] == "/poster/film/101" and gator["page"] == "/title/film/101"
     assert gator["size"] in gator["facts"]
     assert [b["action"] for b in gator["buttons"]] == ["keep", "pass", "later"]
-    assert [b["label"] for b in gator["buttons"]] == ["Keep", "Let it go", "Decide later"]
+    assert [b["label"] for b in gator["buttons"]] == [
+        "Keep",
+        "Let it go",
+        "Decide later",
+    ]
 
 
 def test_keep_then_undo_moves_the_headline_and_the_tag(env):
@@ -147,7 +151,14 @@ def test_answers_lists_what_was_kept_against_a_proposal_and_what_was_let_go(env)
     body = client.get("/api/v1/answers/film").json()
     assert [row["id"] for row in body["kept"]] == [kept_id]
     assert [row["id"] for row in body["let_go"]] == [gone_id]
-    assert set(body["kept"][0]) == {"id", "at", "title", "year", "imdb_score", "imdb_votes"}
+    assert set(body["kept"][0]) == {
+        "id",
+        "at",
+        "title",
+        "year",
+        "imdb_score",
+        "imdb_votes",
+    }
     assert body["kept"][0]["title"] == card(week(client), kept_id)["title"]
     assert client.get("/api/v1/answers/tv").json()["kept"] == []
     assert client.get("/api/v1/answers/books").status_code == 400
@@ -341,7 +352,10 @@ def test_the_words_a_phone_shows_are_the_servers():
     assert review.badge("wait", "going", True) is None
     assert review.badge("keep", "going", False) == {"text": "Kept", "tone": "ok"}
     assert review.badge("pass", "going", True) == {"text": "Left to go", "tone": "bad"}
-    assert review.badge("pass", "kept", False) == {"text": "Left for the year", "tone": "ok"}
+    assert review.badge("pass", "kept", False) == {
+        "text": "Left for the year",
+        "tone": "ok",
+    }
     assert review.said("pass", "needs_you", False)["said"] == "Left alone"
     assert review.said("undo", "going", True)["answers"] is False
     day = "Sun 22 Nov 2026"
@@ -353,7 +367,14 @@ def test_the_words_a_phone_shows_are_the_servers():
     kept = {"note": "Kept by you.", "tone": "kept"}
     assert review.outlook("keep", "going", False, False, day, kept)["tone"] == "ok"
     assert review.outlook("wait", "later", False, False, day, {}) is None
-    counts = {"total": 9, "answered": 5, "keep": 2, "pass": 2, "delete": 1, "put_off": 1}
+    counts = {
+        "total": 9,
+        "answered": 5,
+        "keep": 2,
+        "pass": 2,
+        "delete": 1,
+        "put_off": 1,
+    }
     assert review.tally_text(counts) == (
         "4 of 9 to answer · 2 kept · 2 left as listed · 1 put off · 1 marked for deletion"
     )

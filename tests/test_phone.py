@@ -2,7 +2,8 @@
 documents in ``tests/data``; the phone app decodes copies of the same files.
 
 ``CURATOR_WRITE_FIXTURES=1 python -m pytest tests/test_phone.py`` writes them again; run
-``prettier --write tests/fixtures/phone`` after it, as the lint step checks their layout."""
+``prettier --write tests/fixtures/phone`` after it, as the lint step checks their layout.
+"""
 
 # pylint: disable=missing-function-docstring  # one-line tests
 
@@ -70,7 +71,9 @@ def same(name, answer):
 
 def test_every_answer_the_phone_reads_is_its_fixture(env, monkeypatch):
     _, _, client, *_ = env
-    monkeypatch.setattr("curator.web.IMDB", "https://www.imdb.example")  # no real host in a fixture
+    monkeypatch.setattr(
+        "curator.text.IMDB", "https://www.imdb.example"
+    )  # no real host in a fixture
     assert publish(client, "film", sample("film-v1")).status_code == 200
     assert publish(client, "tv", sample("tv-v2")).status_code == 200
     assert read_now(client).status_code == 200  # reads the IMDb ids
