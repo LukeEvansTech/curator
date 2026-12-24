@@ -1,0 +1,206 @@
+{
+  "library": "tv",
+  "key": "run-20261115T081500-tv0001",
+  "title": "TV run, Sun 15 Nov 2026, 08:00",
+  "notices": [
+    {
+      "text": "Blocked, so nothing was deleted.",
+      "tone": "bad"
+    },
+    {
+      "text": "the play history was incomplete for 3 series",
+      "tone": "warn"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Run",
+      "facts": [
+        {
+          "label": "Mode",
+          "value": "Dry run"
+        },
+        {
+          "label": "Received",
+          "value": "Mon 16 Nov 2026, 09:00"
+        },
+        {
+          "label": "Next run",
+          "value": "Sun 22 Nov 2026, 08:00"
+        },
+        {
+          "label": "Cap",
+          "value": "10 a run"
+        },
+        {
+          "label": "Going",
+          "value": "1 · 412.0 GB"
+        },
+        {
+          "label": "Later",
+          "value": "0"
+        },
+        {
+          "label": "Kept for a year",
+          "value": "1"
+        },
+        {
+          "label": "Needs you",
+          "value": "0"
+        },
+        {
+          "label": "Would have gone",
+          "value": "1 · 55.0 GB"
+        }
+      ],
+      "empty": ""
+    },
+    {
+      "title": "Plan",
+      "facts": [
+        {
+          "label": "candidate",
+          "value": "98"
+        },
+        {
+          "label": "proposed",
+          "value": "12"
+        },
+        {
+          "label": "protected",
+          "value": "930"
+        },
+        {
+          "label": "review",
+          "value": "0"
+        },
+        {
+          "label": "too new",
+          "value": "140"
+        },
+        {
+          "label": "deferred",
+          "value": "68"
+        },
+        {
+          "label": "judge limit",
+          "value": "30"
+        },
+        {
+          "label": "lapsed",
+          "value": "1"
+        },
+        {
+          "label": "missing file",
+          "value": "0"
+        },
+        {
+          "label": "offered",
+          "value": "30"
+        },
+        {
+          "label": "proposed",
+          "value": "12"
+        },
+        {
+          "label": "review",
+          "value": "0"
+        },
+        {
+          "label": "titles",
+          "value": "1180"
+        }
+      ],
+      "empty": ""
+    },
+    {
+      "title": "Judge",
+      "facts": [
+        {
+          "label": "Status",
+          "value": "partial"
+        },
+        {
+          "label": "Model",
+          "value": "claude-opus"
+        },
+        {
+          "label": "Batches",
+          "value": "7"
+        },
+        {
+          "label": "Failed batches",
+          "value": "1"
+        },
+        {
+          "label": "Tokens in",
+          "value": "184,000"
+        },
+        {
+          "label": "Tokens out",
+          "value": "21,500"
+        },
+        {
+          "label": "Estimated cost",
+          "value": "$1.17"
+        },
+        {
+          "label": "detail",
+          "value": "1 of 7 batches failed: stop_reason max_tokens"
+        }
+      ],
+      "empty": ""
+    },
+    {
+      "title": "Executor",
+      "facts": [
+        {
+          "label": "deferred",
+          "value": "0"
+        },
+        {
+          "label": "deleted",
+          "value": "0"
+        },
+        {
+          "label": "failed",
+          "value": "0"
+        },
+        {
+          "label": "keep tags applied",
+          "value": "3"
+        },
+        {
+          "label": "size gb",
+          "value": "55.0"
+        },
+        {
+          "label": "skipped",
+          "value": "2"
+        },
+        {
+          "label": "uncertain",
+          "value": "0"
+        },
+        {
+          "label": "would delete",
+          "value": "1"
+        }
+      ],
+      "empty": ""
+    }
+  ],
+  "deleted_title": "Would have gone",
+  "deleted": [
+    {
+      "library": "tv",
+      "id": 203,
+      "title": "Bake or Bust: Lighthouse Edition (2021)",
+      "size": "55.0 GB",
+      "poster": "/poster/tv/203"
+    }
+  ],
+  "digest_title": "Digest",
+  "digest": "TV cleanup: 1 would go Sunday\n1 series would go on Sunday 22 November (412 GB).\n\nTV cleanup, dry run\n1 series would go on Sunday 22 November (412 GB).\nOpen the review page to keep anything.",
+  "page": "/run/tv/run-20261115T081500-tv0001"
+}

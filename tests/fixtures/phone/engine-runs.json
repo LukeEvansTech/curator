@@ -1,0 +1,41 @@
+{
+  "items": [
+    {
+      "library": "film",
+      "key": "run-20261115T080000-f1lm01",
+      "title": "Films · Sun 15 Nov 2026, 08:00",
+      "text": "3 going · 1 later · 1 deleted",
+      "badges": [
+        {
+          "text": "Act",
+          "tone": "plain"
+        }
+      ]
+    },
+    {
+      "library": "tv",
+      "key": "run-20261115T081500-tv0001",
+      "title": "TV · Sun 15 Nov 2026, 08:00",
+      "text": "1 going · 0 later · 1 would have gone",
+      "badges": [
+        {
+          "text": "Dry run",
+          "tone": "plain"
+        },
+        {
+          "text": "Blocked",
+          "tone": "bad"
+        }
+      ]
+    }
+  ],
+  "page": 1,
+  "pages": 1,
+  "per_page": 50,
+  "total": 2,
+  "title": "Engine runs",
+  "empty": {
+    "title": "No run has published a document yet.",
+    "text": ""
+  }
+}

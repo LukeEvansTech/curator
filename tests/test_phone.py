@@ -7,9 +7,12 @@ documents in ``tests/data``; the phone app decodes copies of the same files.
 
 # pylint: disable=missing-function-docstring  # one-line tests
 
+import datetime as dt
 import json
 import os
+import re
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from conftest import publish, read_now, sample
 
@@ -59,6 +62,14 @@ def timeless(answer):
     return out
 
 
+def dated(answer):
+    """``answer`` with today, which the app has already put into words, as its stand-in."""
+    now = dt.datetime.now(ZoneInfo("Europe/London"))
+    today = re.compile(f"{now:%a} {now.day} {now:%b %Y}" + r", \d\d:\d\d")
+    said = json.dumps(answer, ensure_ascii=False)
+    return json.loads(today.sub("Mon 16 Nov 2026, 09:00", said))
+
+
 def same(name, answer):
     """``answer`` is the fixture ``name``; with CURATOR_WRITE_FIXTURES set, it becomes it."""
     answer = plain(answer)
@@ -92,3 +103,13 @@ def test_every_answer_the_phone_reads_is_its_fixture(env, monkeypatch):
     for row in answers["kept"]:
         row["at"] = ANSWERED
     same("answers", answers)
+    # the allow list, the engine runs and one title, after the press above
+    same("allow", client.get("/api/v1/allow").json())
+    same("allow-add", client.get("/api/v1/allow?show=all&q=orbit").json())
+    add = {"library": "film", "id": 302, "action": "add"}
+    same("allow-pressed", client.post("/api/v1/allow", json=add).json())
+    engines = client.get("/api/v1/engine-runs").json()
+    same("engine-runs", engines)
+    key = next(i["key"] for i in engines["items"] if i["library"] == "tv")
+    same("engine-run", dated(client.get(f"/api/v1/engine-runs/tv/{key}").json()))
+    same("title", dated(client.get("/api/v1/titles/film/101").json()))
