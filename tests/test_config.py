@@ -146,10 +146,9 @@ def test_an_unusable_data_dir_stops_the_app_at_start(load, tmp_path):
         load(CURATOR_DATA=str(tmp_path / "file" / "sub"))
 
 
-def test_a_non_numeric_smtp_port_stops_the_app_at_start(load):
+def test_a_non_numeric_smtp_port_does_not_stop_the_app(load):
     # Read by the shared settings, though this app sends no mail.
-    with pytest.raises(ValueError):
-        load(CURATOR_SMTP_PORT="abc")
+    assert load(CURATOR_SMTP_PORT="abc").smtp_port == -1
 
 
 def test_alert_channels_are_not_in_the_repr(load):
