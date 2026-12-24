@@ -41,7 +41,9 @@ def features(row: dict) -> list[str]:
         out.append(f"votes:{votes}")
     if score is not None:
         out.append(f"score:{score}")
-    out += [f"genre:{g}" for g in sorted(set(row.get("genres") or [])) if isinstance(g, str)]
+    out += [
+        f"genre:{g}" for g in sorted({g for g in row.get("genres") or [] if isinstance(g, str)})
+    ]
     return out
 
 

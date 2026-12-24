@@ -2,7 +2,17 @@
 
 import pytest
 from conftest import sample
-from curator.document import Invalid, find, judge, normalise, sign, summary
+from curator.document import (
+    MAX_BLOCKS,
+    MAX_ITEMS,
+    Invalid,
+    find,
+    judge,
+    moment,
+    normalise,
+    sign,
+    summary,
+)
 
 
 def test_unknown_fields_are_dropped_and_text_is_cut():
@@ -39,11 +49,36 @@ def test_unknown_fields_are_dropped_and_text_is_cut():
         {"later": [{"id": 9, "title": 12}]},
         {"later": [{"id": 9, "actions": ["delete", "purge"]}]},
         {"later": [{"id": 9, "due_at": "soon"}]},
+        {"later": [{"id": 9, "size_gb": "12"}]},
+        {"later": [9]},
+        {"version": 3},
+        {"version": True},
+        {"library": "tv"},
+        {"blocks": ["x"] * (MAX_BLOCKS + 1)},
+        {"later": [{"id": n + 1} for n in range(MAX_ITEMS)]},  # with the titles it has, too many
+        {"later": [{"id": 9}, {"id": 9}]},
+        {"later": [{"id": 9}], "kept": [{"id": 9}]},
     ],
 )
 def test_malformed_documents_are_refused_whole(change):
     with pytest.raises(Invalid):
         normalise("film", {**sample("film-v1"), **change})
+
+
+def test_only_an_object_for_a_known_library_is_read():
+    for library, payload in (("music", sample("film-v1")), ("film", ["not", "an", "object"])):
+        with pytest.raises(Invalid):
+            normalise(library, payload)
+
+
+def test_a_time_with_no_zone_is_utc():
+    assert moment("2026-01-02T03:04:05").isoformat() == "2026-01-02T03:04:05+00:00"
+    assert moment("2026-01-02T03:04:05+02:00").isoformat() == "2026-01-02T01:04:05+00:00"
+
+
+def test_a_summary_keeps_single_values_and_skips_names_it_cannot_show():
+    out = summary({"dry": True, "note": " n ", "bad name!": 1, "plan": {"ok": 1, "<b>": 2}})
+    assert out == {"dry": True, "note": "n", "plan": {"ok": 1}}
 
 
 def test_deleted_entries_never_carry_actions_and_find_skips_them():
