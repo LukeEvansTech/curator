@@ -7,6 +7,7 @@ holds every label here to one its page shows, so change the two together.
 from __future__ import annotations
 
 from typing import Any, Callable
+from urllib.parse import quote
 
 from fastapi import FastAPI, Request
 from fieldkit import api as fk
@@ -15,11 +16,9 @@ from pydantic import BaseModel, ConfigDict
 from . import allow, buttons
 from .arr import ArrError
 from .document import LIBRARIES
-from .text import fact_list, gb, imdb_fact, imdb_link
+from .text import BYLINE, NAMES, fact_list, gb, imdb_fact, imdb_link
 from .views import SERVICE, Views
 
-NAMES = {"film": "Films", "tv": "TV"}
-BYLINE = {"judge": "Judge", "engine": "Could not be assessed", "person": "You"}
 VERDICT_TONES = {"delete": "bad", "keep": "ok"}
 PER_PAGE = 50
 MAX_ID = 10**15
@@ -179,8 +178,9 @@ def attach(  # pylint: disable=too-many-locals
             "groups": {
                 "by_hand": {
                     "title": "Added by hand",
-                    "text": "Removing one hands the title back to the cleanup, unless something"
-                    " else still protects it.",
+                    "text": "These carry cleanup-keep, set here, on This week, or in"
+                    f" {SERVICE['film']} and {SERVICE['tv']}. Removing it hands the title back to"
+                    " the cleanup, unless something else below still protects it.",
                 },
                 "rest": {
                     "title": "Kept by the keep tag or the rating bar",
@@ -293,7 +293,7 @@ def attach(  # pylint: disable=too-many-locals
             ],
             "digest_title": "Digest",
             "digest": row["digest"] or "",
-            "page": f"/run/{library}/{row['run_key']}",
+            "page": f"/run/{library}/{quote(row['run_key'], safe='')}",
         }
 
     def history(found: dict) -> list[dict[str, Any]]:

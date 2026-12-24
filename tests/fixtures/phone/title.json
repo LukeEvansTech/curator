@@ -1,0 +1,64 @@
+{
+  "library": "film",
+  "library_name": "Films",
+  "id": 101,
+  "title": "Mega Gator vs. Lava Bear",
+  "year": 2023,
+  "facts": ["38.4 GB", "0 plays", "added by a list"],
+  "imdb": "IMDb 3.1 on 412 votes",
+  "imdb_url": "https://www.imdb.example/title/tt0000101/",
+  "overview": "A swamp predator meets a volcanic one.",
+  "standing": [
+    {
+      "label": "First listed",
+      "value": "Sun 15 Nov 2026, 08:00"
+    },
+    {
+      "label": "Last listed",
+      "value": "Sun 15 Nov 2026, 08:00"
+    },
+    {
+      "label": "Tags now",
+      "value": "cleanup-keep"
+    },
+    {
+      "label": "Allow list",
+      "value": "cleanup-keep"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Verdicts",
+      "items": [
+        {
+          "title": "Delete",
+          "tone": "bad",
+          "by": "Judge",
+          "text": "Straight-to-video creature filler from a trending list; nobody has played it.",
+          "note": "Listed under going from Sun 15 Nov 2026, 08:00 · proposed Sun 8 Nov 2026, 08:00 · due Sat 14 Nov 2026, 08:00"
+        }
+      ],
+      "empty": ""
+    },
+    {
+      "title": "Done to it",
+      "items": [],
+      "empty": "Nothing has been done to it."
+    },
+    {
+      "title": "Taps",
+      "items": [
+        {
+          "title": "Added cleanup-keep",
+          "tone": "plain",
+          "by": "",
+          "text": "",
+          "note": "This week · Mon 16 Nov 2026, 09:00"
+        }
+      ],
+      "empty": ""
+    }
+  ],
+  "poster": "/poster/film/101",
+  "page": "/title/film/101"
+}

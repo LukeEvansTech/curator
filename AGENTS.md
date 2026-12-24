@@ -15,7 +15,7 @@ allow-list read: see "Different from the other apps".
 - Layout: `document.py` (validation, pure), `ingest.py` (document into tables), `buttons.py` (the
   only tag writes), `arr.py` (the only network code, sent through fieldkit's `net.request`), `allow.py` (allow list), `views.py`
   (what the pages and the phone show), `text.py` (its wording), `web.py` and `templates/` (pages),
-  `posters.py`, `db.py` (schema).
+  `api.py` and `records.py` (the phone), `posters.py`, `db.py` (schema).
 - One at a time: `/review` asks about the first title in a list that still needs an answer
   (`review.py`; lists are `due`, `later`, `kept`). Keep and Delete instead go through
   `buttons.week`, so they are This week's own presses. A pass and a put-off change no tag and are
@@ -38,6 +38,10 @@ allow-list read: see "Different from the other apps".
   `/api/v1/answers/{library}` is the one endpoint the phone does not use: the judge job reads it
   before each run (`lists.answers`), and the cluster's network policy opens that path to it by
   name, so its path must not change.
+- The phone's allow list, engine runs and title history are in `records.py`, drawn from the same
+  `views.py` as `/allow`, `/runs/engines`, `/run` and `/title`. `tests/test_records.py` looks for
+  each of their labels on the page and the page's on the phone, so change the template and
+  `records.py` together.
 - Posters: `/poster/{library}/{id}` fetches a title's poster from its service once and keeps it
   under `posters/` in the data directory, so a title that has left the library still shows one.
   The IMDb ID comes from the library read into `links`, which is never cleared for the same

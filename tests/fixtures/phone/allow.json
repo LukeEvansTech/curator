@@ -1,0 +1,98 @@
+{
+  "items": [
+    {
+      "library": "film",
+      "library_name": "Films",
+      "id": 304,
+      "title": "Fog Over Fenwick",
+      "year": 1978,
+      "facts": ["5.0 GB"],
+      "imdb": "IMDb 6.2 on 900 votes",
+      "imdb_url": "https://www.imdb.example/find/?q=Fog+Over+Fenwick+1978&s=tt",
+      "why": ["cleanup-keep tag"],
+      "note": "",
+      "by_hand": true,
+      "button": {
+        "action": "remove",
+        "label": "Remove from allow list"
+      },
+      "poster": "/poster/film/304",
+      "page": "/title/film/304"
+    },
+    {
+      "library": "film",
+      "library_name": "Films",
+      "id": 101,
+      "title": "Mega Gator vs. Lava Bear",
+      "year": 2023,
+      "facts": ["5.0 GB"],
+      "imdb": "IMDb 3.1 on 412 votes",
+      "imdb_url": "https://www.imdb.example/title/tt0000101/",
+      "why": ["cleanup-keep tag"],
+      "note": "",
+      "by_hand": true,
+      "button": {
+        "action": "remove",
+        "label": "Remove from allow list"
+      },
+      "poster": "/poster/film/101",
+      "page": "/title/film/101"
+    },
+    {
+      "library": "film",
+      "library_name": "Films",
+      "id": 301,
+      "title": "The Great Kettle Heist",
+      "year": 1999,
+      "facts": ["5.0 GB"],
+      "imdb": "IMDb 7.4 on 88,000 votes",
+      "imdb_url": "https://www.imdb.example/find/?q=The+Great+Kettle+Heist+1999&s=tt",
+      "why": ["keep tag", "rating bar"],
+      "note": "",
+      "by_hand": false,
+      "button": null,
+      "poster": "/poster/film/301",
+      "page": "/title/film/301"
+    },
+    {
+      "library": "tv",
+      "library_name": "TV",
+      "id": 202,
+      "title": "The Slow Detective",
+      "year": null,
+      "facts": ["5.0 GB"],
+      "imdb": "IMDb 7.9 on 24,000 votes",
+      "imdb_url": "https://www.imdb.example/find/?q=The+Slow+Detective&s=tt",
+      "why": ["rating bar"],
+      "note": "",
+      "by_hand": false,
+      "button": null,
+      "poster": "/poster/tv/202",
+      "page": "/title/tv/202"
+    }
+  ],
+  "page": 1,
+  "pages": 1,
+  "per_page": 50,
+  "total": 4,
+  "title": "Allow list",
+  "add_title": "Add a title",
+  "lead": "Every title the cleanup will not touch, as Radarr and Sonarr hold it.",
+  "summary": "4 titles",
+  "search_prompt": "Title or year",
+  "groups": {
+    "by_hand": {
+      "title": "Added by hand",
+      "text": "These carry cleanup-keep, set here, on This week, or in Radarr and Sonarr. Removing it hands the title back to the cleanup, unless something else below still protects it."
+    },
+    "rest": {
+      "title": "Kept by the keep tag or the rating bar",
+      "text": "Nothing to press here: the cleanup already leaves these alone."
+    }
+  },
+  "notices": [],
+  "empty": {
+    "title": "Nothing on the allow list matches",
+    "text": "Clear the search and the filters, or look in Add a title."
+  }
+}

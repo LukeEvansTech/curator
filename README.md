@@ -45,15 +45,20 @@ JSON for the phone app, under `/api/v1`. Each endpoint is drawn from the view it
 from and worded by the same formatters, so the page and the phone say the same thing. There is no
 login, as on the pages. `GLOSSARY.md` defines the words used.
 
-| Endpoint                                 | Page       | Gives                                                                           |
-| ---------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
-| `GET /api/v1/week`                       | `/`        | Per library: headline, notices, `token`, and the Going, Needs you, Later lists  |
-| `GET /api/v1/review?scope=due`           | `/review`  | One list in the order it is asked, its tally, and what each other list has left |
-| `POST /api/v1/act`                       | `/review`  | One press; answers with the title's library as it now stands                    |
-| `GET /api/v1/deleted?library=&q=&page=1` | `/deleted` | A page of 100, largest first, with the totals; `q` searches every page          |
-| `GET /api/v1/answers/film`               | none       | Titles kept against a deletion proposal and titles let go, for the judge        |
-| `GET /api/v1/status`                     | `/runs`    | The app, its version, and how the allow-list refresh is going                   |
-| `GET /api/v1/runs?page=1`                | `/runs`    | The allow-list refreshes, newest first                                          |
+| Endpoint                                  | Page            | Gives                                                                            |
+| ----------------------------------------- | --------------- | -------------------------------------------------------------------------------- |
+| `GET /api/v1/week`                        | `/`             | Per library: headline, notices, `token`, and the Going, Needs you, Later lists   |
+| `GET /api/v1/review?scope=due`            | `/review`       | One list in the order it is asked, its tally, and what each other list has left  |
+| `POST /api/v1/act`                        | `/review`       | One press; answers with the title's library as it now stands                     |
+| `GET /api/v1/deleted?library=&q=&page=1`  | `/deleted`      | A page of 100, largest first, with the totals; `q` searches every page           |
+| `GET /api/v1/answers/film`                | none            | Titles kept against a deletion proposal and titles let go, for the judge         |
+| `GET /api/v1/status`                      | `/runs`         | The app, its version, and how the allow-list refresh is going                    |
+| `GET /api/v1/runs?page=1`                 | `/runs`         | The allow-list refreshes, newest first                                           |
+| `GET /api/v1/allow?library=&q=&show=`     | `/allow`        | The allow list, those added by hand first; `show=all` searches the whole library |
+| `POST /api/v1/allow`                      | `/allow`        | Add or remove `cleanup-keep` on one title; answers with the title as it now is   |
+| `GET /api/v1/engine-runs?library=`        | `/runs/engines` | The engines' weekly runs, newest first                                           |
+| `GET /api/v1/engine-runs/{library}/{key}` | `/run`          | One run: its counts, its plan and judge, what it took and its digest             |
+| `GET /api/v1/titles/{library}/{id}`       | `/title`        | One title: how it stands, its verdicts, what was done to it and its taps         |
 
 Status, runs, errors and lists have the shapes fieldkit's `api` module gives every app: an error is
 `{"error": "..."}`, and a list is `items`, `page`, `pages`, `per_page` and `total`. The deleted list
@@ -61,6 +66,8 @@ also carries `rows`, `count` and `truncated`, the names the first phone app read
 
 A press is JSON: `{"library": "film", "id": 101, "action": "keep", "token": "<that library's token>"}`.
 `action` is one a title's `buttons` offers: `keep`, `delete`, `undo`, `pass`, `later` or `unmark`.
+An allow-list press is `{"library": "film", "id": 101, "action": "add"}`, or `remove`; it can put on or
+take off `cleanup-keep` and no other tag.
 A refusal answers `{"error": "..."}` with the status the page would give. A press a browser
 sends from another site's page never reaches the API: it is refused with 403. Paths in a
 reply (`poster`, `page`) are relative to the server.

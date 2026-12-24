@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "said": "Added cleanup-keep.",
+  "item": {
+    "library": "film",
+    "library_name": "Films",
+    "id": 302,
+    "title": "Orbit of Small Hours",
+    "year": 2011,
+    "facts": ["5.0 GB"],
+    "imdb": "IMDb 6.9 on 12,000 votes",
+    "imdb_url": "https://www.imdb.example/find/?q=Orbit+of+Small+Hours+2011&s=tt",
+    "why": ["cleanup-keep tag"],
+    "note": "",
+    "by_hand": true,
+    "button": {
+      "action": "remove",
+      "label": "Remove from allow list"
+    },
+    "poster": "/poster/film/302",
+    "page": "/title/film/302"
+  }
+}

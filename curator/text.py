@@ -10,6 +10,8 @@ from .config import Settings
 
 ORIGINS = {"feed": "added by a list", "requested": "requested", "unknown": "origin unknown"}
 IMDB = "https://www.imdb.com"
+NAMES = {"film": "Films", "tv": "TV"}
+BYLINE = {"judge": "Judge", "engine": "Could not be assessed", "person": "You"}
 
 
 def gb(v: Any) -> str:

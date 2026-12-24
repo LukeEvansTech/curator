@@ -1,0 +1,47 @@
+{
+  "items": [
+    {
+      "library": "film",
+      "library_name": "Films",
+      "id": 302,
+      "title": "Orbit of Small Hours",
+      "year": 2011,
+      "facts": ["5.0 GB"],
+      "imdb": "IMDb 6.9 on 12,000 votes",
+      "imdb_url": "https://www.imdb.example/find/?q=Orbit+of+Small+Hours+2011&s=tt",
+      "why": [],
+      "note": "Not on the allow list",
+      "by_hand": false,
+      "button": {
+        "action": "add",
+        "label": "Add to allow list"
+      },
+      "poster": "/poster/film/302",
+      "page": "/title/film/302"
+    }
+  ],
+  "page": 1,
+  "pages": 1,
+  "per_page": 50,
+  "total": 1,
+  "title": "Allow list",
+  "add_title": "Add a title",
+  "lead": "Every title the cleanup will not touch, as Radarr and Sonarr hold it.",
+  "summary": "1 title",
+  "search_prompt": "Title or year",
+  "groups": {
+    "by_hand": {
+      "title": "Added by hand",
+      "text": "These carry cleanup-keep, set here, on This week, or in Radarr and Sonarr. Removing it hands the title back to the cleanup, unless something else below still protects it."
+    },
+    "rest": {
+      "title": "Kept by the keep tag or the rating bar",
+      "text": "Nothing to press here: the cleanup already leaves these alone."
+    }
+  },
+  "notices": [],
+  "empty": {
+    "title": "Nothing in the library matches “orbit”",
+    "text": "Try less of the title."
+  }
+}

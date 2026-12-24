@@ -37,13 +37,11 @@ from .arr import (
 from .config import Settings
 from .db import DB, SCHEMA, count_rows, ledger
 from .document import LIBRARIES, Invalid, moment, normalise, sign
-from .text import cap_text, fact_list, gb, imdb_fact, imdb_link
+from .text import BYLINE, NAMES, cap_text, fact_list, gb, imdb_fact, imdb_link
 from .views import SERVICE, Views, card_state
 
 log = logging.getLogger(__name__)
 HERE = Path(__file__).resolve().parent
-NAMES = {"film": "Films", "tv": "TV"}
-BYLINE = {"judge": "Judge", "engine": "Could not be assessed", "person": "You"}
 SIGNATURE_HEADER = "x-curator-signature"
 ALLOW_PAGE = 300  # rows the allow list shows at once
 DELETED_PAGE = 100  # rows a page of /deleted shows
