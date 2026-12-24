@@ -59,6 +59,25 @@
       "empty": ""
     }
   ],
+  "allow": {
+    "library": "film",
+    "library_name": "Films",
+    "id": 101,
+    "title": "Mega Gator vs. Lava Bear",
+    "year": 2023,
+    "facts": ["5.0 GB"],
+    "imdb": "IMDb 3.1 on 412 votes",
+    "imdb_url": "https://www.imdb.example/title/tt0000101/",
+    "why": ["cleanup-keep tag"],
+    "note": "",
+    "by_hand": true,
+    "button": {
+      "action": "remove",
+      "label": "Remove from allow list"
+    },
+    "poster": "/poster/film/101",
+    "page": "/title/film/101"
+  },
   "poster": "/poster/film/101",
   "page": "/title/film/101"
 }

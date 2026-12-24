@@ -455,13 +455,12 @@ def create_app(
     @app.get("/runs/engines", response_class=HTMLResponse)
     def engine_runs(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
         lib = library if library in LIBRARIES else ""
-        rows, count = reads.runs(lib, page_no, RUNS_PAGE)
-        pg = pages.pager(page_no, RUNS_PAGE, total=count)
+        pg = pages.pager(page_no, RUNS_PAGE, total=reads.run_count(lib))
         return page(
             request,
             "engines.html",
             nav="runs",
-            runs=rows,
+            runs=reads.runs(lib, pg.offset, RUNS_PAGE),
             library=lib,
             pg=pg,
         )
@@ -505,16 +504,15 @@ def create_app(
     def allow_page(request: Request, library: str = "", q: str = "", why: str = "", show: str = ""):
         typed = request.headers.get("sec-fetch-dest") == "empty"  # so the last tags will do
         found = reads.allow_rows(library, q, why, show == "all", fresh=not typed)
-        rows = found.pop("rows")
+        rows = found["rows"]
         return page(
             request,
             "allow.html",
             nav="allow",
-            rows=rows[:ALLOW_PAGE],
             total=len(rows),
             cap=ALLOW_PAGE,
             whys=allow.WHY,
-            **found,
+            **{**found, "rows": rows[:ALLOW_PAGE]},
         )
 
     @app.post("/allow/act")

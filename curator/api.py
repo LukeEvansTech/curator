@@ -25,7 +25,18 @@ from .document import LIBRARIES
 DELETED_PAGE = 100  # rows a page of the deleted list holds
 ACTIONS = ("keep", "delete", "undo", "unmark", *review.MARKS)
 MAX_PRESS_BYTES = 4096  # a press is four short fields
+TOO_LARGE = "That request is too large to be a press."
 SECTIONS = ("going", "needs_you", "later")  # the lists This week shows on a phone
+
+
+async def small_body(request: Request) -> bytes | None:
+    """A press's body, or None as soon as it is more than any press could be."""
+    raw = b""
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > MAX_PRESS_BYTES:
+            return None
+    return raw
 
 
 def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals,too-many-statements
@@ -228,11 +239,9 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         """One press on a title of the latest list. Answers with its library as it now stands."""
         # Read by hand: a body that is too large or is not a press is refused in the API's own
         # words, and nothing is parsed before its size is known.
-        raw = b""
-        async for chunk in request.stream():
-            raw += chunk
-            if len(raw) > MAX_PRESS_BYTES:
-                return refused(413, "That request is too large to be a press.")
+        raw = await small_body(request)
+        if raw is None:
+            return refused(413, TOO_LARGE)
         try:
             press = json.loads(raw)
         except ValueError:

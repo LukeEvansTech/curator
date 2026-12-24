@@ -113,10 +113,10 @@ def test_removing_a_title_this_app_does_not_hold_leaves_its_keep_tag(loaded):
         ({"library": "film", "id": -5, "action": "add"}, 400),
         ({"library": "film", "id": 10**15, "action": "add"}, 400),
         ({"library": "film", "id": 101, "action": "delete"}, 400),
-        ({"library": "film", "id": "101", "action": "add"}, 422),
-        ({"library": "film", "id": True, "action": "add"}, 422),
-        ({"library": "film", "id": 101, "action": "add", "tag": "cleanup-eligible"}, 422),
-        ({"library": "film", "id": 101}, 422),
+        ({"library": "film", "id": "101", "action": "add"}, 400),
+        ({"library": "film", "id": True, "action": "add"}, 400),
+        ({"library": "film", "id": 101, "action": "add", "tag": "cleanup-eligible"}, 400),
+        ({"library": "film", "id": 101}, 400),
     ],
 )
 def test_a_malformed_press_is_refused_and_writes_nothing(loaded, press, status):
@@ -124,6 +124,22 @@ def test_a_malformed_press_is_refused_and_writes_nothing(loaded, press, status):
     done = client.post("/api/v1/allow", json=press)
     assert done.status_code == status and set(done.json()) == {"error"}
     assert film.writes() == [] and tv.writes() == []
+
+
+def test_a_press_too_large_to_be_one_is_refused(loaded):
+    _, client, film, _ = loaded
+    press = '{"library": "film", "id": 101, "action": "add"' + " " * 5000 + "}"
+    done = client.post("/api/v1/allow", content=press, headers={"content-type": "application/json"})
+    assert done.status_code == 413 and set(done.json()) == {"error"}
+    assert film.writes() == []
+
+
+def test_a_search_right_after_a_press_shows_the_press(loaded):
+    _, client, _, _ = loaded
+    search = "?show=all&q=gator"  # a search reads the tags last read, not the service
+    assert row(client, 101, search)["button"]["action"] == "add"
+    act(client, 101, "add")
+    assert row(client, 101, search)["button"]["action"] == "remove"
 
 
 def test_a_press_from_another_site_is_refused(loaded):
@@ -177,6 +193,14 @@ def test_the_engine_runs_are_the_pages_runs(loaded):
         assert client.get(f"/api/v1/engine-runs/{item['library']}/{item['key']}").status_code == 200
     only = client.get("/api/v1/engine-runs?library=tv").json()["items"]
     assert [i["library"] for i in only] == ["tv"]
+
+
+def test_a_runs_page_past_the_end_shows_the_last(loaded):
+    _, client, _, _ = loaded
+    first = client.get("/runs/engines").text.count('href="/run/')
+    for page in (2, 99, 10**18):
+        assert client.get(f"/runs/engines?page={page}").text.count('href="/run/') == first > 0
+    assert client.get("/api/v1/engine-runs?page=9").json()["items"] == []
 
 
 def test_a_run_shows_every_label_and_figure_of_its_page(loaded):
@@ -235,7 +259,10 @@ def test_a_titles_history_is_its_page(loaded):
             for entry in section["items"]:
                 for key in ("title", "by", "text", "note"):
                     assert words(entry[key]).strip() in page, entry
-    taps = client.get("/api/v1/titles/film/101").json()["sections"][2]["items"]
+    record = client.get("/api/v1/titles/film/101").json()
+    # its button is the one a search of the allow list offers
+    assert record["allow"] == row(client, 101, "?show=all&q=gator")
+    taps = record["sections"][2]["items"]
     assert taps[0]["title"].startswith(("Added", "Removed"))
 
 

@@ -254,18 +254,21 @@ class Views:
         tags = self.live_or_none(library)
         return _allowed(r, tags, self.imdb_ids(library), allow.removals(self.db, library))
 
-    def runs(self, library: str, page_no: int, size: int) -> tuple[list, int]:
-        """A page of the engines' runs, newest first, and how many there are."""
-        mine = "FROM runs WHERE (? = '' OR library = ?)"
-        count = count_rows(self.db, f"SELECT count(*) {mine}", library, library)
-        rows = self.db.all(
-            f"SELECT * {mine} ORDER BY generated_at DESC, library LIMIT ? OFFSET ?",
+    def run_count(self, library: str) -> int:
+        """How many runs the engines have published, of one library or of both."""
+        sql = "SELECT count(*) FROM runs WHERE (? = '' OR library = ?)"
+        return count_rows(self.db, sql, library, library)
+
+    def runs(self, library: str, offset: int, size: int) -> list:
+        """The engines' runs from `offset` on, newest first."""
+        return self.db.all(
+            "SELECT * FROM runs WHERE (? = '' OR library = ?)"
+            " ORDER BY generated_at DESC, library LIMIT ? OFFSET ?",
             library,
             library,
             size,
-            (max(1, page_no) - 1) * size,
+            offset,
         )
-        return rows, count
 
     def run(self, library: str, run_key: str):
         """One run's row, or None."""

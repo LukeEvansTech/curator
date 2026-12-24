@@ -11,9 +11,11 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, Request
 from fieldkit import api as fk
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from . import allow, buttons
+from .api import TOO_LARGE, small_body
 from .arr import ArrError
 from .document import LIBRARIES
 from .text import BYLINE, NAMES, fact_list, gb, imdb_fact, imdb_link
@@ -199,8 +201,18 @@ def attach(  # pylint: disable=too-many-locals
         }
 
     @app.post("/api/v1/allow")
-    def api_allow_act(press: Press) -> dict:
+    async def api_allow_act(request: Request) -> dict:
         """Add or remove cleanup-keep on one title. Answers with the title as it now stands."""
+        raw = await small_body(request)
+        if raw is None:
+            raise fk.Problem(413, TOO_LARGE)
+        try:
+            press = Press.model_validate_json(raw)
+        except ValidationError as exc:
+            raise fk.Problem(400, "That request is not a press.") from exc
+        return await run_in_threadpool(allow_act, press)
+
+    def allow_act(press: Press) -> dict:
         if press.library not in LIBRARIES:
             raise fk.Problem(400, "That request names a library this app does not have.")
         if not 0 < press.id < MAX_ID:
@@ -223,7 +235,8 @@ def attach(  # pylint: disable=too-many-locals
         """The engines' weekly runs, newest first."""
         number = fk.page_number(request)
         lib = library if library in LIBRARIES else ""
-        rows, count = reads.runs(lib, number, PER_PAGE)
+        count = reads.run_count(lib)
+        rows = reads.runs(lib, (number - 1) * PER_PAGE, PER_PAGE)
         items = []
         for row in rows:
             badges = [_said("Act" if row["mode"] == "act" else "Dry run")]
@@ -364,6 +377,7 @@ def attach(  # pylint: disable=too-many-locals
                 facts.append(_fact("Genres", ", ".join(cat["genres"])))
         else:
             facts.append(_fact("Library", f"Not in {SERVICE[library]} as last read"))
+        row = reads.allow_row(library, item_id)
         return {
             "library": library,
             "library_name": NAMES[library],
@@ -376,6 +390,7 @@ def attach(  # pylint: disable=too-many-locals
             "overview": (t or {}).get("overview") or "",
             "standing": facts,
             "sections": history(found),
+            "allow": _allowed(row, True) if row else None,
             "poster": f"/poster/{library}/{item_id}",
             "page": f"/title/{library}/{item_id}",
         }
