@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import time
 from typing import Any
@@ -10,11 +11,13 @@ from typing import Any
 from . import allow, buttons, ingest, lists, review
 from .arr import TAG_DELETE, TAG_KEEP, ArrError, TagClient
 from .config import Settings
-from .db import DB, latest_doc
-from .document import moment
+from .db import DB, count_rows, latest_doc
+from .document import JUDGE_FIELDS, LIBRARIES, find, moment
+from .text import imdb_link, service_link
 
 log = logging.getLogger(__name__)
 SERVICE = {"film": "Radarr", "tv": "Sonarr"}
+SHOWN_JUDGE = {name for names in JUDGE_FIELDS.values() for name in names}
 LIVE_TTL = 10.0  # seconds a read of the live tags serves a page before it is read again
 
 
@@ -90,6 +93,18 @@ def overlay(row: dict, tags: dict[str, frozenset[int]] | None) -> dict:
     if tags is not None:
         held = set(row["tags"]) - {TAG_KEEP, TAG_DELETE}
         row["tags"] = sorted(held | {t for t in (TAG_KEEP, TAG_DELETE) if row["id"] in tags[t]})
+    return row
+
+
+def _allowed(
+    r: Any, tags: dict[str, frozenset[int]] | None, ids: dict[int, str], removing: dict[int, str]
+) -> dict[str, Any]:
+    """A cached title as the allow list shows it."""
+    row = overlay(allow.decode(r), tags)
+    row["why"] = allow.reasons(row["library"], row)
+    row["imdb_id"] = ids.get(row["id"], "")
+    row["removing"] = removing.get(row["id"])
+    row["mine"] = TAG_KEEP in row["tags"]  # added by hand, so this app can take it off
     return row
 
 
@@ -189,3 +204,123 @@ class Views:
         finally:
             if held:
                 ingest.LOCK.release()
+
+    def allow_rows(
+        self, library: str, q: str, why: str = "", adding: bool = False, fresh: bool = True
+    ) -> dict[str, Any]:
+        """The titles on the allow list, those added by hand first. `adding` searches the whole
+        library, on the list or not; not `fresh` lets the last tags read do."""
+        lib = library if library in LIBRARIES else ""
+        why = why if why in allow.WHY else ""
+        q = q.strip()[:100]
+        sql = "SELECT * FROM catalogue WHERE (? = '' OR library = ?) AND found(?, title, year)"
+        rows = []
+        now_tags = {name: self.live_or_none(name, fresh) for name in LIBRARIES}
+        ids = {name: self.imdb_ids(name) for name in LIBRARIES}
+        removing = {name: allow.removals(self.db, name) for name in LIBRARIES}
+        # The Add view lists nothing until it is searched: the whole library is not a list to read.
+        for r in (
+            self.db.all(sql + " ORDER BY title COLLATE NOCASE", lib, lib, q)
+            if q or not adding
+            else ()
+        ):
+            name = r["library"]
+            row = _allowed(r, now_tags[name], ids[name], removing[name])
+            if (adding or row["why"]) and (not why or why in row["why"]):
+                rows.append(row)
+        if not adding:
+            rows.sort(key=lambda row: not row["mine"])  # stable: by title within each half
+        counts = {
+            name: count_rows(self.db, "SELECT count(*) FROM catalogue WHERE library = ?", name)
+            for name in LIBRARIES
+        }
+        return {
+            "rows": rows,
+            "by_hand": sum(row["mine"] for row in rows),
+            "library": lib,
+            "q": q,
+            "why": why,
+            "adding": adding,
+            "counts": counts,
+            "refreshed": {name: self.db.get(f"allow_refresh:{name}", {}) for name in LIBRARIES},
+            "unread": [name for name in LIBRARIES if now_tags[name] is None and counts[name]],
+        }
+
+    def allow_row(self, library: str, item_id: int) -> dict[str, Any] | None:
+        """One title as the allow list has it, just after a press on it."""
+        r = self.db.one("SELECT * FROM catalogue WHERE library = ? AND id = ?", library, item_id)
+        if not r:
+            return None
+        tags = self.live_or_none(library)
+        return _allowed(r, tags, self.imdb_ids(library), allow.removals(self.db, library))
+
+    def runs(self, library: str, page_no: int, size: int) -> tuple[list, int]:
+        """A page of the engines' runs, newest first, and how many there are."""
+        mine = "FROM runs WHERE (? = '' OR library = ?)"
+        count = count_rows(self.db, f"SELECT count(*) {mine}", library, library)
+        rows = self.db.all(
+            f"SELECT * {mine} ORDER BY generated_at DESC, library LIMIT ? OFFSET ?",
+            library,
+            library,
+            size,
+            (max(1, page_no) - 1) * size,
+        )
+        return rows, count
+
+    def run(self, library: str, run_key: str):
+        """One run's row, or None."""
+        return self.db.one(
+            "SELECT * FROM runs WHERE library = ? AND run_key = ?", library, run_key[:200]
+        )
+
+    def run_parts(self, row) -> dict[str, Any]:
+        """Everything a run's page shows, from its row."""
+        summary = json.loads(row["summary"])
+        groups = {k: v for k, v in summary.items() if isinstance(v, dict) and k != "digest"}
+        singles = {k: v for k, v in summary.items() if not isinstance(v, dict) and k != "digest"}
+        return {
+            "run": row,
+            "blocks": json.loads(row["blocks"]),
+            "funnel": groups.pop("plan", {}),
+            # figures already shown under fixed names are not listed a second time
+            "judge": {k: v for k, v in groups.pop("judge", {}).items() if k not in SHOWN_JUDGE},
+            "executor": groups.pop("executor", {}),
+            "groups": groups,
+            "singles": singles,
+            "deleted": self.db.all(
+                "SELECT * FROM actions WHERE library = ? AND run_key = ? ORDER BY size_gb DESC",
+                row["library"],
+                row["run_key"],
+            ),
+        }
+
+    def title(self, library: str, item_id: int) -> dict[str, Any] | None:
+        """One title and all that has happened to it, or None when nothing knows it."""
+        one, every = self.db.one, self.db.all
+        t = one("SELECT * FROM titles WHERE library = ? AND id = ?", library, item_id)
+        c = one("SELECT * FROM catalogue WHERE library = ? AND id = ?", library, item_id)
+        if not t and not c:
+            return None
+        named = t or c
+        now_tags = self.live_or_none(library) if c else None
+        cat = overlay(allow.decode(c), now_tags) if c else None
+        latest = latest_doc(self.db, library)
+        on_list = find(latest[1], item_id) if latest else None
+        known = one("SELECT imdb_id FROM links WHERE library = ? AND id = ?", library, item_id)
+        mine = "WHERE library = ? AND item_id = ? ORDER BY"
+        return {
+            "library": library,
+            "item_id": item_id,
+            "heading": named["title"],
+            "year": named["year"],
+            "t": dict(t) if t else None,
+            "cat": cat,
+            "why": allow.reasons(library, cat) if cat else [],
+            "on_list": on_list[0] if on_list else "",
+            "verdicts": every(f"SELECT * FROM verdicts {mine} id DESC", library, item_id),
+            "actions": every(f"SELECT * FROM actions {mine} at DESC", library, item_id),
+            "taps": every(f"SELECT * FROM taps {mine} id DESC", library, item_id),
+            "link": service_link(self.s, library, cat["slug"] if cat else ""),
+            "out": imdb_link(known["imdb_id"] if known else "", named["title"], named["year"]),
+            "tags_live": now_tags is not None,
+        }

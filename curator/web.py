@@ -25,7 +25,7 @@ from fieldkit import scheduler
 from fieldkit.metrics import Family
 from starlette.concurrency import run_in_threadpool
 
-from . import allow, api, buttons, doubt, ingest, lists, posters, review
+from . import allow, api, buttons, doubt, ingest, lists, posters, records, review
 from .arr import (
     TAG_DELETE,
     TAG_KEEP,
@@ -35,17 +35,16 @@ from .arr import (
     sonarr,
 )
 from .config import Settings
-from .db import DB, SCHEMA, count_rows, latest_doc, ledger
-from .document import JUDGE_FIELDS, LIBRARIES, Invalid, find, moment, normalise, sign
-from .text import cap_text, fact_list, gb, imdb_fact, imdb_link, service_link
-from .views import SERVICE, Views, card_state, overlay
+from .db import DB, SCHEMA, count_rows, ledger
+from .document import LIBRARIES, Invalid, moment, normalise, sign
+from .text import cap_text, fact_list, gb, imdb_fact, imdb_link
+from .views import SERVICE, Views, card_state
 
 log = logging.getLogger(__name__)
 HERE = Path(__file__).resolve().parent
 NAMES = {"film": "Films", "tv": "TV"}
 BYLINE = {"judge": "Judge", "engine": "Could not be assessed", "person": "You"}
 SIGNATURE_HEADER = "x-curator-signature"
-SHOWN_JUDGE = {name for names in JUDGE_FIELDS.values() for name in names}
 ALLOW_PAGE = 300  # rows the allow list shows at once
 DELETED_PAGE = 100  # rows a page of /deleted shows
 RUNS_PAGE = 50  # runs a page of /runs shows
@@ -279,6 +278,7 @@ def create_app(
         "day": day,
     }
     api.attach(app, s, db, clients, reads.week_view, shown, reads.live_cache)
+    records.attach(app, reads, when, cost)
     posters.attach(app, s, clients)
     # The two routes every app's phone screen reads, over the allow-list refresh ledger.
     fk_api.mount(
@@ -457,16 +457,8 @@ def create_app(
     @app.get("/runs/engines", response_class=HTMLResponse)
     def engine_runs(request: Request, library: str = "", page_no: int = Query(1, alias="page")):
         lib = library if library in LIBRARIES else ""
-        count = count_rows(db, "SELECT count(*) FROM runs WHERE (? = '' OR library = ?)", lib, lib)
+        rows, count = reads.runs(lib, page_no, RUNS_PAGE)
         pg = pages.pager(page_no, RUNS_PAGE, total=count)
-        rows = db.all(
-            "SELECT * FROM runs WHERE (? = '' OR library = ?)"
-            " ORDER BY generated_at DESC, library LIMIT ? OFFSET ?",
-            lib,
-            lib,
-            RUNS_PAGE,
-            pg.offset,
-        )
         return page(
             request,
             "engines.html",
@@ -479,7 +471,7 @@ def create_app(
     def run_row(library: str, run_key: str):
         if library not in LIBRARIES:
             raise pages.not_found("Run not found", "Open Engine runs", "/runs/engines")
-        row = db.one("SELECT * FROM runs WHERE library = ? AND run_key = ?", library, run_key[:200])
+        row = reads.run(library, run_key)
         if not row:
             raise pages.not_found("Run not found", "Open Engine runs", "/runs/engines")
         return row
@@ -487,28 +479,7 @@ def create_app(
     @app.get("/run/{library}/{run_key}", response_class=HTMLResponse)
     def run_page(request: Request, library: str, run_key: str):
         row = run_row(library, run_key)
-        summary = json.loads(row["summary"])
-        groups = {k: v for k, v in summary.items() if isinstance(v, dict) and k != "digest"}
-        singles = {k: v for k, v in summary.items() if not isinstance(v, dict) and k != "digest"}
-        deleted = db.all(
-            "SELECT * FROM actions WHERE library = ? AND run_key = ? ORDER BY size_gb DESC",
-            library,
-            row["run_key"],
-        )
-        return page(
-            request,
-            "run.html",
-            nav="runs",
-            run=row,
-            blocks=json.loads(row["blocks"]),
-            funnel=groups.pop("plan", {}),
-            # figures already shown under fixed names are not listed a second time
-            judge={k: v for k, v in groups.pop("judge", {}).items() if k not in SHOWN_JUDGE},
-            executor=groups.pop("executor", {}),
-            groups=groups,
-            singles=singles,
-            deleted=deleted,
-        )
+        return page(request, "run.html", nav="runs", **reads.run_parts(row))
 
     @app.get("/run/{library}/{run_key}/document")
     def run_document(library: str, run_key: str):
@@ -526,93 +497,26 @@ def create_app(
     def title_page(request: Request, library: str, item_id: int):
         if library not in LIBRARIES:
             raise pages.not_found("Title not found", "Open This week", "/")
-        t = db.one("SELECT * FROM titles WHERE library = ? AND id = ?", library, item_id)
-        c = db.one("SELECT * FROM catalogue WHERE library = ? AND id = ?", library, item_id)
-        if not t and not c:
+        found = reads.title(library, item_id)
+        if not found:
             raise pages.not_found("Title not found", "Open This week", "/")
-        now_tags = reads.live_or_none(library) if c else None
-        cat = overlay(allow.decode(c), now_tags) if c else None
-        latest = latest_doc(db, library)
-        on_list = find(latest[1], item_id) if latest else None
-        known = db.one("SELECT imdb_id FROM links WHERE library = ? AND id = ?", library, item_id)
-        return page(
-            request,
-            "title.html",
-            nav="",
-            library=library,
-            item_id=item_id,
-            heading=(t or c)["title"],  # type: ignore[index]
-            year=(t or c)["year"],  # type: ignore[index]
-            t=dict(t) if t else None,
-            cat=cat,
-            why=allow.reasons(library, cat) if cat else [],
-            on_list=on_list[0] if on_list else "",
-            verdicts=db.all(
-                "SELECT * FROM verdicts WHERE library = ? AND item_id = ? ORDER BY id DESC",
-                library,
-                item_id,
-            ),
-            actions=db.all(
-                "SELECT * FROM actions WHERE library = ? AND item_id = ? ORDER BY at DESC",
-                library,
-                item_id,
-            ),
-            taps=db.all(
-                "SELECT * FROM taps WHERE library = ? AND item_id = ? ORDER BY id DESC",
-                library,
-                item_id,
-            ),
-            link=service_link(s, library, cat["slug"] if cat else ""),
-            out=imdb_link(known["imdb_id"] if known else "", (t or c)["title"], (t or c)["year"]),  # type: ignore[index]
-            tags_live=now_tags is not None,
-        )
+        return page(request, "title.html", nav="", **found)
 
     # --- allow list ---
     @app.get("/allow", response_class=HTMLResponse)
     def allow_page(request: Request, library: str = "", q: str = "", why: str = "", show: str = ""):
-        lib = library if library in LIBRARIES else ""
-        why = why if why in allow.WHY else ""
-        adding = show == "all"  # the Add view: a search of the whole library, on the list or not
-        q = q.strip()[:100]
-        sql = "SELECT * FROM catalogue WHERE (? = '' OR library = ?) AND found(?, title, year)"
-        rows = []
         typed = request.headers.get("sec-fetch-dest") == "empty"  # so the last tags will do
-        now_tags = {lib_: reads.live_or_none(lib_, not typed) for lib_ in LIBRARIES}
-        ids = {lib_: reads.imdb_ids(lib_) for lib_ in LIBRARIES}
-        removing = {lib_: allow.removals(db, lib_) for lib_ in LIBRARIES}
-        # The Add view lists nothing until it is searched: the whole library is not a list to read.
-        for r in (
-            db.all(sql + " ORDER BY title COLLATE NOCASE", lib, lib, q) if q or not adding else ()
-        ):
-            row = overlay(allow.decode(r), now_tags[r["library"]])
-            row["why"] = allow.reasons(row["library"], row)
-            row["imdb_id"] = ids[row["library"]].get(row["id"], "")
-            row["removing"] = removing[row["library"]].get(row["id"])
-            row["mine"] = TAG_KEEP in row["tags"]  # added by hand, so this app can take it off
-            if (adding or row["why"]) and (not why or why in row["why"]):
-                rows.append(row)
-        if not adding:
-            rows.sort(key=lambda row: not row["mine"])  # stable: by title within each half
-        counts = {
-            lib_: count_rows(db, "SELECT count(*) FROM catalogue WHERE library = ?", lib_)
-            for lib_ in LIBRARIES
-        }
+        found = reads.allow_rows(library, q, why, show == "all", fresh=not typed)
+        rows = found.pop("rows")
         return page(
             request,
             "allow.html",
             nav="allow",
             rows=rows[:ALLOW_PAGE],
             total=len(rows),
-            by_hand=sum(row["mine"] for row in rows),
             cap=ALLOW_PAGE,
-            library=lib,
-            q=q,
-            why=why,
-            adding=adding,
             whys=allow.WHY,
-            counts=counts,
-            refreshed={lib_: db.get(f"allow_refresh:{lib_}", {}) for lib_ in LIBRARIES},
-            unread=[lib_ for lib_ in LIBRARIES if now_tags[lib_] is None and counts[lib_]],
+            **found,
         )
 
     @app.post("/allow/act")
