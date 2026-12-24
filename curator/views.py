@@ -215,7 +215,11 @@ class Views:
         q = q.strip()[:100]
         sql = "SELECT * FROM catalogue WHERE (? = '' OR library = ?) AND found(?, title, year)"
         rows = []
-        now_tags = {name: self.live_or_none(name, fresh) for name in LIBRARIES}
+        # A removal still waiting is settled only by a fresh read; the last tags would keep it waiting.
+        now_tags = {
+            name: self.live_or_none(name, fresh or bool(allow.removals(self.db, name)))
+            for name in LIBRARIES
+        }
         ids = {name: self.imdb_ids(name) for name in LIBRARIES}
         removing = {name: allow.removals(self.db, name) for name in LIBRARIES}
         # The Add view lists nothing until it is searched: the whole library is not a list to read.

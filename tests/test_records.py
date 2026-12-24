@@ -159,6 +159,16 @@ def test_a_removal_the_service_did_not_apply_is_said_and_offers_no_button(loaded
     assert fog["note"] in words(client.get("/allow").text)
 
 
+def test_a_removal_that_lands_late_gives_a_search_its_button_back(loaded):
+    _, client, film, _ = loaded
+    film.ignore.add(304)
+    assert act(client, 304, "remove").status_code == 502
+    assert row(client, 304, "?show=all&q=fog")["button"] is None
+    film.tags["cleanup-keep"][1].discard(304)  # the service gets to it
+    found = row(client, 304, "?show=all&q=fog")
+    assert found["note"] == "Not on the allow list" and found["button"]["action"] == "add"
+
+
 def test_a_service_that_does_not_answer_is_said_on_the_list_and_the_press(loaded):
     _, client, film, _ = loaded
     film.fail = OSError("connection refused")
