@@ -55,7 +55,7 @@ def test_unknown_fields_are_dropped_and_text_is_cut():
         {"version": True},
         {"library": "tv"},
         {"blocks": ["x"] * (MAX_BLOCKS + 1)},
-        {"later": [{"id": n + 1} for n in range(MAX_ITEMS)]},  # with the titles it has, too many
+        {"later": [{"id": n + 1000} for n in range(MAX_ITEMS)]},  # with the titles it has, too many
         {"later": [{"id": 9}, {"id": 9}]},
         {"later": [{"id": 9}], "kept": [{"id": 9}]},
     ],
@@ -66,7 +66,8 @@ def test_malformed_documents_are_refused_whole(change):
 
 
 def test_only_an_object_for_a_known_library_is_read():
-    for library, payload in (("music", sample("film-v1")), ("film", ["not", "an", "object"])):
+    music = {**sample("film-v1"), "library": "music"}
+    for library, payload in (("music", music), ("film", ["not", "an", "object"])):
         with pytest.raises(Invalid):
             normalise(library, payload)
 
