@@ -282,18 +282,30 @@ def said(action: str, section: str, goes: bool, note: str = "") -> dict[str, Any
 
 
 def outlook(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    stand: str, section: str, goes: bool, rehearsal: bool, run_day: str, state: dict
+    stand: str,
+    section: str,
+    goes: bool,
+    rehearsal: bool,
+    run_day: str,
+    state: dict,
+    *,
+    tags_known: bool = True,
 ) -> dict[str, str] | None:
     """What happens to a title as things stand: the one line most likely to catch a person
     out. `state` is its card's note and tone."""
     if state.get("removing"):
         return {"text": state["note"], "tone": "warn"}
     if goes:
-        verb = "would go" if rehearsal else "goes"
+        if tags_known:
+            verb = "would go" if rehearsal else "goes"
+            delayed = f"still {verb}"
+        else:
+            scope = " in a live run" if rehearsal else ""
+            verb, delayed = f"could go{scope}", f"could still go{scope}"
         lead = {
             "pass": f"{PASS_DONE.get(section, '')}: {verb}",
-            "later": f"Put off: still {verb}",
-            "sent": f"Sent, not shown yet: still {verb}",
+            "later": f"Put off: {delayed}",
+            "sent": f"Sent, not shown yet: {delayed}",
         }.get(stand, verb.capitalize())
         return {"text": f"{lead} on {run_day}." if run_day else f"{lead}.", "tone": "bad"}
     if state.get("note"):
