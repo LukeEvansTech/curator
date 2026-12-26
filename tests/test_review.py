@@ -3,6 +3,7 @@
 import json
 
 from conftest import HOSTILE, own, publish, sample
+from curator import review
 from curator.db import DB, SCHEMA
 
 NEXT_WEEK = {"generated_at": "2026-11-22T08:00:00+00:00", "run_id": "run-20261122T080000-f1lm02"}
@@ -205,6 +206,28 @@ def test_a_dry_run_says_so_on_every_title_it_asks_about(env):
     page = client.get(url("kept")).text  # on to television, whose list is a rehearsal
     assert fields(page)["library"] == "tv"
     assert ">Dry run. Nothing is deleted yet; the buttons still set real tags.</p>" in page
+
+
+def test_decide_later_cannot_promise_deletion_without_live_tags(env):
+    _, client, film, _ = setup(env)
+    film.tags["cleanup-keep"][1].add(101)  # set outside Curator
+    film.fail = OSError("down")
+    assert labels(client.get("/review").text)[-1] == "Decide later · could still go next run"
+    assert press(client, "later").status_code == 303
+    assert "Put off · could still go next run" in client.get("/review?last=film-101").text
+    assert film.writes() == []
+
+
+def test_decide_later_respects_an_external_keep_and_a_dry_run():
+    item = {"id": 101}
+    view = {"doc": {"mode": "dry-run"}, "live": None}
+    assert review.later_note(view, item, "going", "wait") == " · could still go in a live run"
+    view["live"] = {"cleanup-keep": set()}
+    assert review.later_note(view, item, "going", "wait") == " · would still go in a live run"
+    view["live"] = {"cleanup-keep": {101}}
+    assert not review.later_note(view, item, "going", "sent")
+    view["doc"] = {"mode": "act"}
+    assert not review.later_note(view, item, "going", "keep")
 
 
 def test_decide_later_goes_to_the_end_and_comes_back(env):

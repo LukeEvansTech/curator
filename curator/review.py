@@ -53,11 +53,11 @@ ANSWER = {TAG_KEEP: "keep", TAG_DELETE: "delete"}  # a decision tag, as an answe
 def later_note(view: dict, item: dict, section: str, stand: str) -> str:
     """Putting off a decision changes its place in the queue, not the scheduled run."""
     if goes_now(view, item, section, stand):
-        return (
-            " · still goes next run"
-            if view["doc"]["mode"] == "act"
-            else " · would still go in a live run"
-        )
+        acting = view["doc"]["mode"] == "act"
+        if view.get("live") is None:
+            # A Keep added in the service may already protect this title.
+            return " · could still go next run" if acting else " · could still go in a live run"
+        return " · still goes next run" if acting else " · would still go in a live run"
     if section == "needs_you":
         return " · waits for you"
     return ""
