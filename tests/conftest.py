@@ -221,6 +221,9 @@ TV_TITLES = [
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("CURATOR_DATA", str(tmp_path))
+    # the name the test client calls the app by; no public URL, so links stay relative
+    monkeypatch.setenv("CURATOR_ALLOWED_HOSTS", "testserver")
+    monkeypatch.delenv("CURATOR_PUBLIC_URL", raising=False)
     # a test never uses the shell's alert channels
     for name in ("APPRISE_URLS", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_TOPIC"):
         monkeypatch.delenv(name, raising=False)

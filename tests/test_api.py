@@ -343,6 +343,31 @@ def test_only_configured_hosts_are_answered(tmp_path, monkeypatch):
     assert stranger.post("/publish/film", content=b"{}").text == "Invalid host"
 
 
+def test_with_no_host_configured_only_local_names_are_answered(tmp_path, monkeypatch, caplog):
+    from curator import config
+    from curator.db import DB, SCHEMA
+    from curator.web import create_app
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("CURATOR_DATA", str(tmp_path))
+    monkeypatch.setenv("CURATOR_PUBLIC_URL", "")
+    monkeypatch.setenv("CURATOR_ALLOWED_HOSTS", "")
+    s = config.load()
+    with caplog.at_level("WARNING", logger="curator.web"):
+        app = create_app(s, DB(s.db_path, SCHEMA), {})
+    assert "only localhost names are answered" in caplog.text
+
+    def get(host: str, path: str = "/api/v1/status") -> int:
+        return TestClient(app, base_url=f"http://{host}").get(path).status_code
+
+    for local in ("localhost:8080", "127.0.0.1:8080", "[::1]:8080"):
+        assert get(local) == 200
+    for other in ("curator.example", "10.0.0.7:8080"):
+        assert get(other) == 400
+        assert get(other, "/health") == 200  # a probe and the scrape call by any name
+        assert get(other, "/metrics") == 200
+
+
 def test_the_cap_names_what_it_counts():
     assert cap_text(20) == "at most 20 titles a run"
     assert cap_text(1) == "at most 1 title a run"

@@ -18,7 +18,8 @@ class Settings:
     # What every app has: data directory, public address, time zone, version.
     common: Common = field(default_factory=lambda: Common.load("CURATOR"))
     # Extra names the app answers to besides the public URL's, comma-separated: the in-cluster
-    # service name the judges post to. With neither set, any Host is answered.
+    # service name the judges post to. With neither set, only localhost names
+    # are answered.
     allowed_hosts: str = field(default_factory=lambda: _env("CURATOR_ALLOWED_HOSTS"))
     # Where the app reaches the two services' APIs (in-cluster URLs on the cluster).
     radarr_url: str = field(default_factory=lambda: env_str("RADARR_URL").rstrip("/"))

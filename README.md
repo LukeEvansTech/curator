@@ -43,7 +43,8 @@ next weekly run    ─▶ the engine's plan reads the tags
 
 JSON for the phone app, under `/api/v1`. Each endpoint is drawn from the view its page is drawn
 from and worded by the same formatters, so the page and the phone say the same thing. There is no
-login, as on the pages. `GLOSSARY.md` defines the words used.
+login, as on the pages: the app is meant to run behind a gateway that signs the person in.
+`GLOSSARY.md` defines the words used.
 
 | Endpoint                                  | Page            | Gives                                                                            |
 | ----------------------------------------- | --------------- | -------------------------------------------------------------------------------- |
@@ -86,8 +87,17 @@ Every title shows its poster and links to its IMDb page; both open IMDb in a new
 Radarr and Sonarr configured the pages render, say the live tags could not be read, and show a
 placeholder for every poster.
 
-Docker: `docker build -t curator .` then
-`docker run --read-only -v curator:/data -p 8080:8080 curator`. The image runs as uid 65532.
+Docker, answering on this machine only:
+
+```sh
+docker build -t curator .
+docker run --read-only -v curator:/data -p 127.0.0.1:8080:8080 \
+  -e CURATOR_PUBLIC_URL=http://localhost:8080 curator
+```
+
+The image runs as uid 65532. Behind a gateway, set `CURATOR_PUBLIC_URL` to the address the gateway
+serves. With neither it nor `CURATOR_ALLOWED_HOSTS` set, the app answers only under `localhost`,
+`127.0.0.1` and `::1`; `/health` and `/metrics` answer under any name.
 
 ## Configuration
 
@@ -101,7 +111,7 @@ Docker: `docker build -t curator .` then
 | `RADARR_LINK_URL`            | none            | Radarr web UI base URL for "Open in Radarr" links. Empty: no link.    |
 | `SONARR_LINK_URL`            | none            | Sonarr web UI base URL for "Open in Sonarr" links. Empty: no link.    |
 | `CURATOR_PUBLIC_URL`         | none            | Base URL of the pages. Its host is one the app answers to.            |
-| `CURATOR_ALLOWED_HOSTS`      | none            | Other hosts it answers to, comma-separated. Neither set: any host.    |
+| `CURATOR_ALLOWED_HOSTS`      | none            | Other hosts it answers to, comma-separated. Neither set: localhost.   |
 | `CURATOR_TZ`                 | `Europe/London` | Timezone for dates on the pages and the refresh cron.                 |
 | `CURATOR_ALLOW_SCHEDULE`     | `23 */6 * * *`  | Cron for reading the allow list from the services.                    |
 | `CURATOR_RECYCLE_DAYS`       | `14`            | Days a deleted file stays in the services' recycle bin.               |
