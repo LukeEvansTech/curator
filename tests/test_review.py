@@ -58,7 +58,7 @@ def test_it_asks_about_the_first_title_due_with_its_poster_and_buttons(env):
     assert "Mega Gator vs. Lava Bear" in page and "Straight-to-video" in page
     assert 'src="/poster/film/101"' in page
     assert "0 of 6 done" in page
-    assert labels(page) == ["Keep", "Let it go", "Decide later"]
+    assert labels(page) == ["Keep", "Let it go", "Decide later · still goes next run"]
 
 
 def test_keep_tags_the_title_and_draws_the_next(env):
@@ -211,7 +211,10 @@ def test_decide_later_goes_to_the_end_and_comes_back(env):
     db, client, film, _ = setup(env)
     assert press(client, "later").headers["location"] == "/review?last=film-101"
     page = client.get("/review?last=film-101").text
-    assert '<span class="badge">Put off</span> <span>Mega Gator vs. Lava Bear' in page
+    assert (
+        '<span class="badge">Put off · still goes next run</span> <span>Mega Gator vs. Lava Bear'
+        in page
+    )
     assert "0 of 6 done · 1 put off" in page and fields(page)["id"] == "102"
     for _ in range(5):
         assert press(client, "pass").status_code == 303
@@ -361,9 +364,13 @@ def test_needs_you_and_later_titles_get_their_own_words(env):
         assert press(client, "pass").status_code == 303
     page = client.get("/review").text
     assert fields(page)["id"] == "106" and "<dd>Films</dd>" in page and "Needs you</span>" in page
-    assert labels(page) == ["Keep", "Delete instead", "Leave it", "Decide later"]
+    assert labels(page) == ["Keep", "Delete instead", "Leave it", "Decide later · waits for you"]
     assert press(client, "pass").status_code == 303
-    assert labels(client.get("/review").text) == ["Keep", "Leave it", "Decide later"]
+    assert labels(client.get("/review").text) == [
+        "Keep",
+        "Leave it",
+        "Decide later · waits for you",
+    ]
     later = client.get(url("later")).text
     assert fields(later)["id"] == "104" and "<dd>Films</dd>" in later and "Later</span>" in later
     assert labels(later) == ["Keep", "Let it go", "Decide later"]

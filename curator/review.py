@@ -50,7 +50,20 @@ NOTES = {
 ANSWER = {TAG_KEEP: "keep", TAG_DELETE: "delete"}  # a decision tag, as an answer here
 
 
-def choices(section: str, offered: list[tuple[str, str]]) -> tuple[list, list]:
+def later_note(view: dict, item: dict, section: str, stand: str) -> str:
+    """Putting off a decision changes its place in the queue, not the scheduled run."""
+    if goes_now(view, item, section, stand):
+        return (
+            " · still goes next run"
+            if view["doc"]["mode"] == "act"
+            else " · would still go in a live run"
+        )
+    if section == "needs_you":
+        return " · waits for you"
+    return ""
+
+
+def choices(section: str, offered: list[tuple[str, str]], note: str) -> tuple[list, list]:
     """The buttons for one title as (main row, second row), each (action, label, look).
 
     Keep sits on the left and whatever ends in deletion on the right, title after title, so a
@@ -62,7 +75,7 @@ def choices(section: str, offered: list[tuple[str, str]]) -> tuple[list, list]:
     delete = ("delete", by_action["delete"], "delete") if "delete" in by_action else None
     # Letting a title go ends in its deletion, so it wears that colour; other passes are plain.
     leave = ("pass", PASS_LABEL[section], "delete" if VERDICT[section] == "delete" else "plain")
-    later = (*LATER, "quiet")
+    later = (LATER[0], LATER[1] + note, "quiet")
     if keep and delete:
         return [keep, delete], [leave, later]
     if keep:
@@ -178,7 +191,8 @@ def last_answer(
     if entry["stand"] == "pass":
         out.update(text=PASS_DONE[entry["section"]])
     elif entry["stand"] == "later":
-        out.update(text=DONE["later"])
+        note = later_note(views[library], entry["item"], entry["section"], entry["stand"])
+        out.update(text=DONE["later"] + note)
     elif entry["stand"] == "sent":
         out.update(text="Sent, not shown yet", undo="")
     else:
@@ -256,11 +270,13 @@ def badge(stand: str, section: str, goes: bool) -> dict[str, str] | None:
     return {"text": found[0], "tone": found[1]} if found else None
 
 
-def said(action: str, section: str, goes: bool) -> dict[str, Any]:
+def said(action: str, section: str, goes: bool, note: str = "") -> dict[str, Any]:
     """What pressing a button is called once done, for the line that offers to undo it.
     `answers` is true for a press that answers the title, so a list being worked through moves
     on."""
     text = PASS_DONE.get(section, "") if action == "pass" else DONE.get(action, "")
+    if action == "later":
+        text += note
     tone = {"keep": "ok", "delete": "bad", "later": "warn", "pass": pass_tone(section, goes)}
     return {"answers": bool(text), "said": text, "said_tone": tone.get(action, "plain")}
 

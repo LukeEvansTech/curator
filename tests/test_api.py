@@ -77,7 +77,7 @@ def test_a_title_reads_as_its_card_does(env):
     assert [b["label"] for b in gator["buttons"]] == [
         "Keep",
         "Let it go",
-        "Decide later",
+        "Decide later · still goes next run",
     ]
 
 

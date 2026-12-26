@@ -55,10 +55,11 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
     def offers(view: dict, entry: dict, section: str, stand: str) -> list[dict[str, str]]:
         """The buttons for one title: This week's own, with the two marks while it waits."""
         base = card_state(view, entry, section)["buttons"]
+        note = review.later_note(view, entry, section, stand)
         if any(action == "undo" for action, _ in base):
             out = [(action, label, "quiet") for action, label in base]
         elif stand in ("wait", *review.MARKS):
-            main, second = review.choices(section, base)
+            main, second = review.choices(section, base, note)
             out = [b for b in main + second if b[0] != stand]
             if stand in review.MARKS:
                 out.append(("unmark", "Undo", "quiet"))
@@ -66,7 +67,7 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
             out = [(action, label, action) for action, label in base]
         goes = review.goes_now(view, entry, section, stand)
         return [
-            {"action": a, "label": label, "look": look, **review.said(a, section, goes)}
+            {"action": a, "label": label, "look": look, **review.said(a, section, goes, note)}
             for a, label, look in out
         ]
 

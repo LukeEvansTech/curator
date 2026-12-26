@@ -316,7 +316,9 @@ def create_app(
                 now["item"]["id"],
             )
             main, second = review.choices(
-                now["section"], card_state(view, now["item"], now["section"])["buttons"]
+                now["section"],
+                card_state(view, now["item"], now["section"])["buttons"],
+                review.later_note(view, now["item"], now["section"], now["stand"]),
             )
             deletes = review.VERDICT[now["section"]] == "delete"
             guess = (view.get("likely") or {}).get(now["item"]["id"], {}) if deletes else {}
