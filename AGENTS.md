@@ -108,7 +108,8 @@ Not needed for wording, prompts, sources, version pins, or a fix inside logic on
   Press a new form in a real browser before shipping.
 - **Only named hosts are answered** (`guard.HostGuard`): the host of the public URL and those in
   `CURATOR_ALLOWED_HOSTS`. The judges post to the in-cluster service name, so the deployment must
-  list it there or every publish is refused with 400.
+  list it there or every publish is refused with 400. With neither set, only the localhost names
+  are answered.
 - **Undo removes only what this app added.** A tap is recorded after the service confirms the tag
   (read back, since the editor endpoint acknowledges before acting). A tag already set elsewhere
   is left alone and never becomes undoable.

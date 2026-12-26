@@ -85,8 +85,13 @@ def create_app(
         dependencies=[Depends(guard.same_origin)],
     )
     hosts = guard.allowed_hosts(s.allowed_hosts, s.public_url)
-    guard.warn_if_open(hosts, setting="CURATOR_ALLOWED_HOSTS")
-    app.add_middleware(guard.HostGuard, hosts=hosts)
+    if hosts is None:
+        log.warning(
+            "Neither CURATOR_PUBLIC_URL nor CURATOR_ALLOWED_HOSTS is set: "
+            "only localhost names are answered"
+        )
+    # An empty set, not None: the guard adds the localhost names itself.
+    app.add_middleware(guard.HostGuard, hosts=hosts or frozenset())
     design.static(app, HERE / "static")
     design.mount(app)
     tz = ZoneInfo(s.timezone)
