@@ -143,10 +143,10 @@
         },
         {
           "action": "later",
-          "label": "Decide later",
+          "label": "Decide later · still goes next run",
           "look": "quiet",
           "answers": true,
-          "said": "Put off",
+          "said": "Put off · still goes next run",
           "said_tone": "warn"
         }
       ],
@@ -199,10 +199,10 @@
         },
         {
           "action": "later",
-          "label": "Decide later",
+          "label": "Decide later · still goes next run",
           "look": "quiet",
           "answers": true,
-          "said": "Put off",
+          "said": "Put off · still goes next run",
           "said_tone": "warn"
         }
       ],
@@ -255,10 +255,10 @@
         },
         {
           "action": "later",
-          "label": "Decide later",
+          "label": "Decide later · still goes next run",
           "look": "quiet",
           "answers": true,
-          "said": "Put off",
+          "said": "Put off · still goes next run",
           "said_tone": "warn"
         }
       ],
@@ -319,10 +319,10 @@
         },
         {
           "action": "later",
-          "label": "Decide later",
+          "label": "Decide later · waits for you",
           "look": "quiet",
           "answers": true,
-          "said": "Put off",
+          "said": "Put off · waits for you",
           "said_tone": "warn"
         }
       ],
@@ -375,10 +375,10 @@
         },
         {
           "action": "later",
-          "label": "Decide later",
+          "label": "Decide later · waits for you",
           "look": "quiet",
           "answers": true,
-          "said": "Put off",
+          "said": "Put off · waits for you",
           "said_tone": "warn"
         }
       ],
@@ -431,10 +431,10 @@
         },
         {
           "action": "later",
-          "label": "Decide later",
+          "label": "Decide later · would still go in a live run",
           "look": "quiet",
           "answers": true,
-          "said": "Put off",
+          "said": "Put off · would still go in a live run",
           "said_tone": "warn"
         }
       ],

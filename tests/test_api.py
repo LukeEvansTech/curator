@@ -77,7 +77,7 @@ def test_a_title_reads_as_its_card_does(env):
     assert [b["label"] for b in gator["buttons"]] == [
         "Keep",
         "Let it go",
-        "Decide later",
+        "Decide later · still goes next run",
     ]
 
 
@@ -261,6 +261,24 @@ def test_a_service_that_does_not_answer_is_said_plainly(env):
     assert done.status_code == 502 and done.json()["error"].startswith("Not done")
     lib = week(client)
     assert any(n["lead"] == "The live tags could not be read." for n in lib["notices"])
+
+
+def test_outage_qualifies_the_outlook_and_the_decide_later_button(env):
+    _, _, client, film, tv = env
+    load(client)
+    film.tags["cleanup-keep"][1].add(101)
+    film.fail = tv.fail = OSError("connection refused")
+    item = card(week(client), 101)
+    assert item["standing"]["text"] == "Could go on Sun 22 Nov 2026."
+    later = next(b for b in item["buttons"] if b["action"] == "later")
+    assert later["label"] == "Decide later · could still go next run"
+    assert later["said"] == "Put off · could still go next run"
+    assert act(client, 101, "later").status_code == 200
+    assert (
+        card(week(client), 101)["standing"]["text"] == "Put off: could still go on Sun 22 Nov 2026."
+    )
+    dry = card(week(client, "tv"), 201)
+    assert dry["standing"]["text"] == "Could go in a live run on Sun 22 Nov 2026."
 
 
 def test_hostile_text_travels_as_data(env):

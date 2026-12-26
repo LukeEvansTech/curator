@@ -3,6 +3,7 @@
 import json
 
 from conftest import HOSTILE, own, publish, sample
+from curator import review
 from curator.db import DB, SCHEMA
 
 NEXT_WEEK = {"generated_at": "2026-11-22T08:00:00+00:00", "run_id": "run-20261122T080000-f1lm02"}
@@ -58,7 +59,7 @@ def test_it_asks_about_the_first_title_due_with_its_poster_and_buttons(env):
     assert "Mega Gator vs. Lava Bear" in page and "Straight-to-video" in page
     assert 'src="/poster/film/101"' in page
     assert "0 of 6 done" in page
-    assert labels(page) == ["Keep", "Let it go", "Decide later"]
+    assert labels(page) == ["Keep", "Let it go", "Decide later · still goes next run"]
 
 
 def test_keep_tags_the_title_and_draws_the_next(env):
@@ -207,11 +208,36 @@ def test_a_dry_run_says_so_on_every_title_it_asks_about(env):
     assert ">Dry run. Nothing is deleted yet; the buttons still set real tags.</p>" in page
 
 
+def test_decide_later_cannot_promise_deletion_without_live_tags(env):
+    _, client, film, _ = setup(env)
+    film.tags["cleanup-keep"][1].add(101)  # set outside Curator
+    film.fail = OSError("down")
+    assert labels(client.get("/review").text)[-1] == "Decide later · could still go next run"
+    assert press(client, "later").status_code == 303
+    assert "Put off · could still go next run" in client.get("/review?last=film-101").text
+    assert film.writes() == []
+
+
+def test_decide_later_respects_an_external_keep_and_a_dry_run():
+    item = {"id": 101}
+    view = {"doc": {"mode": "dry-run"}, "live": None}
+    assert review.later_note(view, item, "going", "wait") == " · could still go in a live run"
+    view["live"] = {"cleanup-keep": set()}
+    assert review.later_note(view, item, "going", "wait") == " · would still go in a live run"
+    view["live"] = {"cleanup-keep": {101}}
+    assert not review.later_note(view, item, "going", "sent")
+    view["doc"] = {"mode": "act"}
+    assert not review.later_note(view, item, "going", "keep")
+
+
 def test_decide_later_goes_to_the_end_and_comes_back(env):
     db, client, film, _ = setup(env)
     assert press(client, "later").headers["location"] == "/review?last=film-101"
     page = client.get("/review?last=film-101").text
-    assert '<span class="badge">Put off</span> <span>Mega Gator vs. Lava Bear' in page
+    assert (
+        '<span class="badge">Put off · still goes next run</span> <span>Mega Gator vs. Lava Bear'
+        in page
+    )
     assert "0 of 6 done · 1 put off" in page and fields(page)["id"] == "102"
     for _ in range(5):
         assert press(client, "pass").status_code == 303
@@ -361,9 +387,13 @@ def test_needs_you_and_later_titles_get_their_own_words(env):
         assert press(client, "pass").status_code == 303
     page = client.get("/review").text
     assert fields(page)["id"] == "106" and "<dd>Films</dd>" in page and "Needs you</span>" in page
-    assert labels(page) == ["Keep", "Delete instead", "Leave it", "Decide later"]
+    assert labels(page) == ["Keep", "Delete instead", "Leave it", "Decide later · waits for you"]
     assert press(client, "pass").status_code == 303
-    assert labels(client.get("/review").text) == ["Keep", "Leave it", "Decide later"]
+    assert labels(client.get("/review").text) == [
+        "Keep",
+        "Leave it",
+        "Decide later · waits for you",
+    ]
     later = client.get(url("later")).text
     assert fields(later)["id"] == "104" and "<dd>Films</dd>" in later and "Later</span>" in later
     assert labels(later) == ["Keep", "Let it go", "Decide later"]
