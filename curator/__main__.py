@@ -3,6 +3,7 @@
 python -m curator serve                     # pages and /publish on :8080, allow list read on schedule
 python -m curator import film document.json # keep a review document without a signed publish
 python -m curator refresh                   # read the allow list from Radarr and Sonarr now
+python -m curator push-forget DEVICE        # remove one phone, by the start of its token
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from fieldkit import logs
+from fieldkit import logs, push
 
 from . import allow, config, ingest
 from .db import DB, SCHEMA
@@ -28,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("library", choices=LIBRARIES)
     im.add_argument("path")
     sub.add_parser("refresh")
+    pf = sub.add_parser("push-forget", help="remove one phone from the alerts")
+    pf.add_argument("device", help="the first characters of its token, as the log shows them")
     a = ap.parse_args(argv)
     logs.setup()
     s = config.load()
@@ -63,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
         for lib, line in done.items():
             print(lib, line)
         return 0
+    if a.cmd == "push-forget":
+        said = push.forget_device(db, a.device)
+        print(said)
+        return 0 if said == "removed" else 1
     return 2
 
 

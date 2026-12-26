@@ -124,4 +124,9 @@ serves. With neither it nor `CURATOR_ALLOWED_HOSTS` set, the app answers only un
 | `APNS_TEAM_ID`               | none            | Apple team ID.                                                        |
 | `APNS_PRIVATE_KEY_B64`       | none            | The push signing key, base64 of its PEM text.                         |
 | `APNS_TOPIC`                 | none            | The phone app's bundle ID, `com.codelooks.curator`.                   |
+| `APNS_KEEP_DAYS`             | `90`            | Days a phone is kept without the app being opened. `0`: always.       |
 | `PORT`                       | `8080`          | Listen port.                                                          |
+
+A phone that has not opened the app for `APNS_KEEP_DAYS` days is dropped at the next alert and
+registers again when it is opened. `python -m curator push-forget a1b2c3d4` removes the one phone
+whose token starts with those characters; the log shows the first 8 for each phone an alert goes to.
