@@ -3,22 +3,34 @@
 python -m curator serve                     # pages and /publish on :8080, allow list read on schedule
 python -m curator import film document.json # keep a review document without a signed publish
 python -m curator refresh                   # read the allow list from Radarr and Sonarr now
-python -m curator push-forget DEVICE        # remove one phone, by the start of its token
+python -m curator push-phones               # list registered phones
+python -m curator push-forget DEVICE        # remove one phone by the prefix in push-phones
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fieldkit import logs, push
 
 from . import allow, config, ingest
 from .db import DB, SCHEMA
 from .document import LIBRARIES, Invalid, normalise
+
+
+def _phones(db: DB, tz: str) -> str:
+    """One line per phone, newest first, each named by the start of its token, never all of it."""
+    lines = []
+    for p in push.phones(db):
+        seen = dt.datetime.fromtimestamp(p["last_seen"], ZoneInfo(tz))
+        lines.append(f"{p['device']}  {p['environment']}  last seen {seen:%Y-%m-%d %H:%M %Z}")
+    return "\n".join(lines) or "No phone is registered."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,8 +41,9 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("library", choices=LIBRARIES)
     im.add_argument("path")
     sub.add_parser("refresh")
+    sub.add_parser("push-phones", help="list the phones registered for alerts")
     pf = sub.add_parser("push-forget", help="remove one phone from the alerts")
-    pf.add_argument("device", help="the first characters of its token, as the log shows them")
+    pf.add_argument("device", help="the prefix shown by push-phones")
     a = ap.parse_args(argv)
     logs.setup()
     s = config.load()
@@ -65,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         for lib, line in done.items():
             print(lib, line)
+        return 0
+    if a.cmd == "push-phones":
+        print(_phones(db, s.timezone))
         return 0
     if a.cmd == "push-forget":
         said = push.forget_device(db, a.device)

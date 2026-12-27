@@ -18,6 +18,20 @@ def phones(env, monkeypatch):
     return lambda: {r["token"] for r in db.all("SELECT token FROM fk_devices")}
 
 
+def test_a_new_phone_can_be_listed_and_removed_before_any_alert(env, monkeypatch, capsys):
+    _, db, _, _, _ = env
+    monkeypatch.setattr(cli.logs, "setup", lambda: None)
+    monkeypatch.setenv("CURATOR_TZ", "UTC")
+    push.register(db, OTHER, "sandbox", now=1767409445)
+    assert cli.main(["push-phones"]) == 0
+    line = capsys.readouterr().out
+    assert line == "cdcdcdcd  sandbox  last seen 2026-01-03 03:04 UTC\n"
+    assert cli.main(["push-forget", line.split()[0]]) == 0
+    assert capsys.readouterr().out == "removed\n"
+    assert cli.main(["push-phones"]) == 0
+    assert capsys.readouterr().out == "No phone is registered.\n"
+
+
 def test_the_command_removes_the_one_phone(phones, capsys):
     assert cli.main(["push-forget", "cdcdcdcd"]) == 0
     assert capsys.readouterr().out == "removed\n"

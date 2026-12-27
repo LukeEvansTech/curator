@@ -42,9 +42,13 @@ next weekly run    ─▶ the engine's plan reads the tags
 ## API
 
 JSON for the phone app, under `/api/v1`. Each endpoint is drawn from the view its page is drawn
-from and worded by the same formatters, so the page and the phone say the same thing. There is no
-login, as on the pages: the app is meant to run behind a gateway that signs the person in.
+from and worded by the same formatters, so the page and the phone say the same thing.
 `GLOSSARY.md` defines the words used.
+
+Curator has no login. For remote use, route every page and phone API request through a gateway
+that signs the user in. Block direct access to the application port from user networks. Restrict
+`/health` and `/metrics` to monitoring clients, signed `/publish/{library}` requests to the publishers
+and `/api/v1/answers/{library}` to the judge jobs.
 
 | Endpoint                                  | Page            | Gives                                                                            |
 | ----------------------------------------- | --------------- | -------------------------------------------------------------------------------- |
@@ -74,6 +78,10 @@ sends from another site's page never reaches the API: it is refused with 403. Pa
 reply (`poster`, `page`) are relative to the server.
 
 ## Run it
+
+For local use, keep the port on loopback as in the Docker example below. The Python `serve`
+command listens on all interfaces, so block incoming connections from other machines before
+running it locally. The host settings control which names the app answers.
 
 ```sh
 uv venv -p 3.15 .venv && uv pip install -p .venv -r requirements.txt -r requirements-dev.txt
@@ -128,5 +136,7 @@ serves. With neither it nor `CURATOR_ALLOWED_HOSTS` set, the app answers only un
 | `PORT`                       | `8080`          | Listen port.                                                          |
 
 A phone that has not opened the app for `APNS_KEEP_DAYS` days is dropped at the next alert and
-registers again when it is opened. `python -m curator push-forget a1b2c3d4` removes the one phone
-whose token starts with those characters; the log shows the first 8 for each phone an alert goes to.
+registers again when it is opened. Run `python -m curator push-phones` to see the first eight
+characters of each token, the environment and when the phone last registered. Run
+`python -m curator push-forget DEVICE` with a listed prefix to remove a single matching phone.
+If several match, none is removed.
