@@ -14,6 +14,8 @@ from .db import DB, STALE_PASSES
 
 # The engines' own run id rule (acting.py RUN_ID); anything else is named by the document instead.
 RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+# It starts with a character no run id may start with, so the two never name the same run.
+DOCUMENT_KEY = "_doc-"
 # One publish or button press at a time: a publish's stale check reads before it writes, and a
 # press must act on the document that is latest when its tag changes, not when it was checked.
 LOCK = threading.Lock()
@@ -23,9 +25,13 @@ class Stale(ValueError):
     """Older than the document already held; a replayed old one must not replace a newer one."""
 
 
+def document_key(document_id: int) -> str:
+    return f"{DOCUMENT_KEY}{document_id}"
+
+
 def run_key(doc: dict, document_id: int) -> str:
     """How a run is named in URLs: the engine's run id, or the document's id when it has no usable one."""
-    return doc["run_id"] if RUN_ID.match(doc["run_id"]) else f"doc-{document_id}"
+    return doc["run_id"] if RUN_ID.match(doc["run_id"]) else document_key(document_id)
 
 
 def _digest_text(digest: dict) -> str:
@@ -74,7 +80,8 @@ def accept(db: DB, library: str, body: bytes, doc: dict) -> tuple[int, bool]:
         return doc_id, True
 
 
-def _record(c: sqlite3.Connection, library: str, doc_id: int, doc: dict) -> None:
+def record_run(c: sqlite3.Connection, library: str, doc_id: int, doc: dict) -> None:
+    """The run's own row, and what it deleted."""
     key = run_key(doc, doc_id)
     at = doc["generated_at"]
     received = c.execute("SELECT received_at FROM documents WHERE id = ?", (doc_id,)).fetchone()[0]
@@ -116,28 +123,32 @@ def _record(c: sqlite3.Connection, library: str, doc_id: int, doc: dict) -> None
         f"{updates}, documents = runs.documents + 1",
         tuple(row.values()),
     )
+    for item in doc["deleted"]:
+        c.execute(
+            "INSERT OR IGNORE INTO actions (library, item_id, kind, title, year, size_gb,"
+            " reason, at, run_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                library,
+                item["id"],
+                "would-delete" if item["simulated"] or doc["mode"] != "act" else "deleted",
+                item["title"],
+                item["year"],
+                item["size_gb"],
+                item["reason"],
+                at,
+                key,
+            ),
+        )
 
+
+def _record(c: sqlite3.Connection, library: str, doc_id: int, doc: dict) -> None:
+    record_run(c, library, doc_id, doc)
+    at = doc["generated_at"]
     for section in d.SECTIONS:
         for item in doc[section]:
             _title(c, library, doc_id, at, item, partial=section == "deleted")
-            if section == "deleted":
-                c.execute(
-                    "INSERT OR IGNORE INTO actions (library, item_id, kind, title, year, size_gb,"
-                    " reason, at, run_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        library,
-                        item["id"],
-                        "would-delete" if item["simulated"] or doc["mode"] != "act" else "deleted",
-                        item["title"],
-                        item["year"],
-                        item["size_gb"],
-                        item["reason"],
-                        at,
-                        key,
-                    ),
-                )
-            else:
-                _verdict(c, library, key, at, section, item)
+            if section != "deleted":
+                _verdict(c, library, doc_id, doc, section, item)
     c.execute(STALE_PASSES)
 
 
@@ -187,9 +198,10 @@ VERDICT_FIELDS = ("section", "verdict", "by", "reason", "proposed_at", "due_at",
 
 
 def _verdict(
-    c: sqlite3.Connection, library: str, key: str, at: str, section: str, item: dict
+    c: sqlite3.Connection, library: str, doc_id: int, doc: dict, section: str, item: dict
 ) -> None:
     """A new row when the verdict differs from the title's last one; otherwise extend that row."""
+    key, at = run_key(doc, doc_id), doc["generated_at"]
     now = {**{k: item[k] for k in VERDICT_FIELDS if k != "section"}, "section": section}
     now["simulated"] = int(now["simulated"])
     last = c.execute(
@@ -203,7 +215,7 @@ def _verdict(
         return
     c.execute(
         "INSERT INTO verdicts (library, item_id, section, verdict, by, reason, proposed_at, due_at,"
-        " simulated, first_run, last_run, first_seen, last_seen)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (library, item["id"], *(now[k] for k in VERDICT_FIELDS), key, key, at, at),
+        " simulated, first_run, last_run, first_seen, last_seen, first_document)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (library, item["id"], *(now[k] for k in VERDICT_FIELDS), key, key, at, at, doc_id),
     )

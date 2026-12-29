@@ -275,9 +275,13 @@ class Views:
         )
 
     def run(self, library: str, run_key: str):
-        """One run's row, or None."""
+        """One run's row, or None. An address from when a run without a usable id was named
+        `doc-<document>` still opens it, unless an engine's run has that name."""
         return self.db.one(
-            "SELECT * FROM runs WHERE library = ? AND run_key = ?", library, run_key[:200]
+            "SELECT * FROM runs WHERE library = ? AND run_key IN (?, '_' || ?)"
+            " ORDER BY run_key = ? DESC LIMIT 1",
+            library,
+            *(run_key[:200],) * 3,
         )
 
     def run_parts(self, row) -> dict[str, Any]:

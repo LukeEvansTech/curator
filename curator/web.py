@@ -35,8 +35,9 @@ from .arr import (
     sonarr,
 )
 from .config import Settings
-from .db import DB, SCHEMA, count_rows, ledger
+from .db import DB, count_rows, ledger
 from .document import LIBRARIES, Invalid, moment, normalise, sign
+from .migrate import open_db
 from .text import BYLINE, NAMES, cap_text, fact_list, gb, imdb_fact, imdb_link
 from .views import SERVICE, Views, card_state
 
@@ -73,7 +74,7 @@ def create_app(
     clients: dict[str, TagClient] | None = None,
     start_scheduler: bool = False,
 ) -> FastAPI:
-    db = db or DB(s.db_path, SCHEMA)
+    db = db or open_db(s.db_path)
     clients = clients or default_clients(s)
     net.set_agent(f"curator/{s.version} (+https://github.com/LukeEvansTech/curator)")
     app = FastAPI(

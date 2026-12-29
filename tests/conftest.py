@@ -14,8 +14,8 @@ from typing import Any
 import pytest
 from curator import config
 from curator.arr import TagClient, radarr, sonarr
-from curator.db import DB, SCHEMA
 from curator.document import sign
+from curator.migrate import open_db
 from curator.web import create_app
 from fastapi.testclient import TestClient
 from fieldkit import net
@@ -235,7 +235,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("SONARR_API_KEY", KEYS["tv"])
     monkeypatch.setenv("RADARR_LINK_URL", "https://radarr.example")
     s = config.load()
-    db = DB(s.db_path, SCHEMA)
+    db = open_db(s.db_path)
     film = FakeArr(
         "movieIds",
         {"keep": [301], "cleanup-keep": [304], "cleanup-eligible": [302], "keep-review": []},
