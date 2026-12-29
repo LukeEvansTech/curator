@@ -1,6 +1,7 @@
-{# The poster links to IMDb, as the IMDb fact beside it does, so it is kept out of the tab order. #}
+{# The poster links to IMDb, as the IMDb fact beside it does, so it is kept out of the tab order.
+   The link is the row's flex item: without the class it shrinks and the picture with it. #}
 {% macro poster(library, item_id, href) %}
-<a href="{{ href }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img class="thumb" src="/poster/{{ library }}/{{ item_id }}" alt="" loading="lazy" decoding="async"></a>
+<a class="thumb" href="{{ href }}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img class="thumb" src="/poster/{{ library }}/{{ item_id }}" alt="" loading="lazy" decoding="async"></a>
 {% endmacro %}
 
 {# Size, plays and origin, then the rating, which is the link to IMDb, on one line. #}
