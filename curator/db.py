@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS verdicts (
     first_run TEXT NOT NULL,
     last_run TEXT NOT NULL,
     first_seen TEXT NOT NULL,
-    last_seen TEXT NOT NULL
+    last_seen TEXT NOT NULL,
+    first_document INTEGER  -- the document that first listed it; NULL when that is not known
 );
 CREATE INDEX IF NOT EXISTS verdicts_title ON verdicts (library, item_id, id);
 -- What the engines did: deleted, or would have deleted in a dry run.
@@ -182,7 +183,8 @@ CREATE TABLE IF NOT EXISTS links (
 # otherwise (the judge kept it, or turned on a kept title) the pass is over, even if the list
 # comes back round. Going and Later both mean deletion. A verdict's `first_seen` is the
 # `generated_at` of the document that first listed it; documents sharing one are told apart by id.
-# Run when a document is taken in, and with the schema at start for passes older than this rule.
+# A verdict of an unknown document at the same moment as the answered one never ends a pass.
+# Run when a document is taken in, and at start (migrate.py) for passes older than this rule.
 STALE_PASSES = """
 DELETE FROM reviews WHERE mark = 'pass' AND EXISTS (
     SELECT 1 FROM verdicts v, documents answered
@@ -191,14 +193,10 @@ DELETE FROM reviews WHERE mark = 'pass' AND EXISTS (
     AND (CASE WHEN v.section IN ('going', 'later') THEN 'delete' ELSE v.section END)
      != (CASE WHEN reviews.section IN ('going', 'later') THEN 'delete' ELSE reviews.section END)
     AND (v.first_seen > answered.generated_at OR (
-        v.first_seen = answered.generated_at AND EXISTS (
-            SELECT 1 FROM documents tied WHERE tied.library = reviews.library
-            AND tied.generated_at = answered.generated_at AND tied.id > answered.id
-        )
+        v.first_seen = answered.generated_at AND v.first_document > answered.id
     ))
 )
 """
-SCHEMA += STALE_PASSES + ";"
 
 
 def count_rows(db: DB, sql: str, *args: object) -> int:

@@ -2,8 +2,10 @@
 
 import json
 
+import pytest
 from conftest import KEYS, body_of, publish, sample, signed
 from curator.document import sign
+from curator.migrate import open_db
 
 
 def test_good_v1_document_is_kept_with_its_tables(env):
@@ -166,8 +168,59 @@ def test_a_run_id_that_is_not_url_safe_is_named_by_its_document(env):
     _, db, client, *_ = env
     doc = {**sample("film-v1"), "run_id": "../../etc"}
     assert publish(client, "film", doc).status_code == 200
-    assert db.one("SELECT run_key FROM runs")["run_key"] == "doc-1"
-    assert client.get("/run/film/doc-1").status_code == 200
+    assert db.one("SELECT run_key FROM runs")["run_key"] == "_doc-1"
+    assert client.get("/run/film/_doc-1").status_code == 200
+    assert client.get("/run/film/doc-1").status_code == 200  # as it was named before
+
+
+def unnamed_and_named() -> tuple[dict, dict]:
+    """A document with no run id, and a later run whose own id is what the first was once named."""
+    unnamed = {**sample("film-v1"), "run_id": ""}
+    unnamed["deleted"] = [{"id": 901, "title": "Unnamed Gone", "size_gb": 1.0}]
+    named = {**sample("film-v1"), "run_id": "doc-1", "generated_at": "2026-11-22T08:00:00+00:00"}
+    named["deleted"] = [{"id": 902, "title": "Named Gone", "size_gb": 2.0}]
+    return unnamed, named
+
+
+def shown(client, key: str) -> list[int]:
+    assert client.get(f"/run/film/{key}").status_code == 200
+    return [d["id"] for d in client.get(f"/api/v1/engine-runs/film/{key}").json()["deleted"]]
+
+
+def test_a_run_may_have_the_id_a_document_was_once_named_by(env):
+    _, db, client, *_ = env
+    unnamed, named = unnamed_and_named()
+    assert publish(client, "film", unnamed).status_code == 200
+    assert shown(client, "doc-1") == [901]  # its old address, while no run has that id
+    assert publish(client, "film", named).status_code == 200
+    assert shown(client, "_doc-1") == [901] and shown(client, "doc-1") == [902]
+    before = dict(db.one("SELECT * FROM runs WHERE run_key = '_doc-1'"))
+    again = {**named, "generated_at": "2026-11-23T08:00:00+00:00"}
+    assert publish(client, "film", again).status_code == 200
+    assert dict(db.one("SELECT * FROM runs WHERE run_key = '_doc-1'")) == before
+    run = db.one("SELECT document_id, documents FROM runs WHERE run_key = 'doc-1'")
+    assert tuple(run) == (3, 2)
+    assert client.get("/run/film/_doc-1/document").json()["run_id"] == ""
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_runs_stored_under_the_old_names_are_told_apart_at_start(env, monkeypatch, shared):
+    _, db, client, *_ = env
+    unnamed, named = unnamed_and_named()
+    with monkeypatch.context() as m:
+        m.setattr("curator.ingest.DOCUMENT_KEY", "doc-")  # as an earlier version stored them
+        assert publish(client, "film", unnamed).status_code == 200
+        if shared:
+            assert publish(client, "film", named).status_code == 200
+        assert db.one("SELECT count(*) AS n FROM runs")["n"] == 1
+    for _ in range(2):
+        open_db(db.path)
+        runs = {r["run_key"]: r for r in db.all("SELECT * FROM runs")}
+        assert set(runs) == ({"_doc-1", "doc-1"} if shared else {"_doc-1"})
+        assert all(r["documents"] == 1 for r in runs.values())
+        assert shown(client, "_doc-1") == [901]
+        assert shown(client, "doc-1") == ([902] if shared else [901])
+        assert db.one("SELECT count(*) AS n FROM actions")["n"] == len(runs)
 
 
 def test_metrics_report_the_last_document_per_library(env):

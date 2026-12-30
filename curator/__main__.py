@@ -20,8 +20,9 @@ from zoneinfo import ZoneInfo
 from fieldkit import logs, push
 
 from . import allow, config, ingest
-from .db import DB, SCHEMA
+from .db import DB
 from .document import LIBRARIES, Invalid, normalise
+from .migrate import open_db
 
 
 def _phones(db: DB, tz: str) -> str:
@@ -47,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     logs.setup()
     s = config.load()
-    db = DB(s.db_path, SCHEMA)
+    db = open_db(s.db_path)
 
     if a.cmd == "serve":
         import uvicorn

@@ -15,7 +15,8 @@ allow-list read: see "Different from the other apps".
 - Layout: `document.py` (validation, pure), `ingest.py` (document into tables), `buttons.py` (the
   only tag writes), `arr.py` (the only network code, sent through fieldkit's `net.request`), `allow.py` (allow list), `views.py`
   (what the pages and the phone show), `text.py` (its wording), `web.py` and `templates/` (pages),
-  `api.py` and `records.py` (the phone), `posters.py`, `db.py` (schema).
+  `api.py` and `records.py` (the phone), `posters.py`, `db.py` (schema),
+  `migrate.py` (opens the database and brings an older one up to date).
 - One at a time: `/review` asks about the first title in a list that still needs an answer
   (`review.py`; lists are `due`, `later`, `kept`). Keep and Delete instead go through
   `buttons.week`, so they are This week's own presses. A pass and a put-off change no tag and are

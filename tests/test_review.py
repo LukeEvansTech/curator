@@ -4,7 +4,7 @@ import json
 
 from conftest import HOSTILE, own, publish, sample
 from curator import review
-from curator.db import DB, SCHEMA
+from curator.migrate import open_db
 
 NEXT_WEEK = {"generated_at": "2026-11-22T08:00:00+00:00", "run_id": "run-20261122T080000-f1lm02"}
 
@@ -162,8 +162,61 @@ def test_a_pass_from_before_the_judge_kept_the_title_is_dropped_at_start(env):
             for k in ("library", "item_id", "mark", "section", "proposed_at", "document_id", "at")
         ),
     )
-    DB(db.path, SCHEMA)
+    open_db(db.path)
     assert db.one("SELECT 1 FROM reviews WHERE library = 'film' AND item_id = 101") is None
+
+
+def tied(run: str, section: str, cap: int = 5) -> dict:
+    """A document of one shared moment that lists title 101 under `section`."""
+    doc = {**sample("film-v1"), "run_id": run, "cap": cap}
+    first, *rest = doc["going"]
+    if section == "kept":
+        doc["going"], doc["kept"] = rest, [{**first, "actions": ["delete"]}, *doc["kept"]]
+    return doc
+
+
+def has_pass(db) -> bool:
+    return db.one("SELECT 1 FROM reviews WHERE item_id = 101 AND mark = 'pass'") is not None
+
+
+def test_a_pass_outlives_a_later_document_of_the_same_moment_that_says_the_same(env):
+    _, db, client, *_ = env
+    assert publish(client, "film", tied("run-1", "kept")).status_code == 200
+    assert publish(client, "film", tied("run-2", "going")).status_code == 200
+    assert asked(client) == ("film", 101) and press(client, "pass").status_code == 303
+    assert publish(client, "film", tied("run-3", "going", cap=6)).status_code == 200
+    assert has_pass(db)
+    open_db(db.path)
+    assert has_pass(db) and asked(client) == ("film", 102)
+
+
+def test_a_pass_ends_when_a_later_document_of_the_same_moment_keeps_the_title(env):
+    _, db, client, *_ = env
+    assert publish(client, "film", tied("run-1", "kept")).status_code == 200
+    assert publish(client, "film", tied("run-2", "going")).status_code == 200
+    assert press(client, "pass").status_code == 303 and has_pass(db)
+    assert publish(client, "film", tied("run-3", "kept", cap=6)).status_code == 200
+    assert not has_pass(db)
+
+
+def test_an_older_database_learns_which_document_began_a_verdict_unless_two_could_have(env):
+    _, db, client, *_ = env
+    assert publish(client, "film", tied("run-1", "kept")).status_code == 200
+    assert publish(client, "film", tied("run-2", "going")).status_code == 200
+    assert press(client, "pass").status_code == 303
+    assert publish(client, "film", {**tied("run-3", "kept"), **NEXT_WEEK}).status_code == 200
+    assert publish(client, "tv", sample("tv-v2")).status_code == 200
+    mark = "INSERT INTO reviews (library, item_id, mark, section, document_id)"
+    db.run("DELETE FROM reviews")
+    db.run(f"{mark} VALUES ('film', 101, 'pass', 'going', 2)")
+    db.run("DELETE FROM verdicts WHERE first_document = 3")  # as before the third document
+    db.run("ALTER TABLE verdicts DROP COLUMN first_document")
+    for _ in range(2):
+        open_db(db.path)
+        began = "SELECT DISTINCT first_document AS d FROM verdicts WHERE library = ?"
+        assert [r["d"] for r in db.all(began, "film")] == [None]
+        assert [r["d"] for r in db.all(began, "tv")] == [4]
+        assert has_pass(db)  # a tie alone does not end it
 
 
 def test_a_keep_from_this_week_answers_over_a_pass_and_undo_asks_again(env):
