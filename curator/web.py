@@ -160,8 +160,17 @@ def create_app(
     def refresh_all(trigger: str = "schedule") -> dict[str, str] | Literal[False]:
         return allow.refresh_all(db, {lib: clients[lib] for lib in LIBRARIES}, trigger, s.common)
 
+    def read_libraries(trigger: str) -> bool:
+        return refresh_all(trigger) is not False
+
     if start_scheduler:
-        scheduler.start(s.allow_schedule, s.timezone, refresh_all, name="allow list refresh")
+        # Waits for a read someone started by hand, instead of losing the scheduled one.
+        scheduler.start(
+            s.allow_schedule,
+            s.timezone,
+            lambda: fk_runs.scheduled(db, s.common, s.allow_schedule, read_libraries, "read"),
+            name="allow list refresh",
+        )
         # A restart that cost a scheduled read does it now; no history reads once, as before.
         if scheduler.missed(s.allow_schedule, s.timezone, ledger.last_started(db)):
             threading.Thread(target=refresh_all, name="allow-first-read", daemon=True).start()
@@ -451,9 +460,6 @@ def create_app(
         note="Each read takes the allow list from Radarr and Sonarr.",
         context=lambda _request: {"nav": "runs"},
     )
-
-    def read_libraries(trigger: str) -> bool:
-        return refresh_all(trigger) is not False
 
     def start(trigger: str) -> bool | str:
         return fk_runs.begin(db, read_libraries, trigger)

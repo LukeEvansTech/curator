@@ -248,3 +248,13 @@ def test_the_home_screen_icon_and_manifest_come_from_this_app(env):
     ]:
         icon = client.get(src)
         assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/"), src
+
+
+def test_a_poster_keeps_its_width_beside_long_text(env):
+    """The link is the row's flex item, so it carries the shared class that does not shrink."""
+    _, _, client, *_ = env
+    load(client)
+    for path in ("/", "/deleted", "/allow"):
+        page = client.get(path).text
+        links = page.count('<a class="thumb" href="')
+        assert links and links == page.count('<img class="thumb"'), path
