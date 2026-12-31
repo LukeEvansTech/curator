@@ -167,6 +167,18 @@ def _refresh(db: DB, library: str, client: TagClient) -> tuple[int | None, str]:
     at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         titles = client.library()
+        # An empty answer would wipe the last copy and make every tag look gone.
+        # A press on This week can come before the first full read.
+        if not titles and db.one(
+            "SELECT 1 FROM catalogue WHERE library = ?"
+            " UNION ALL SELECT 1 FROM taps WHERE library = ? AND added = 1"
+            " AND confirmed = 1 AND undone_at IS NULL"
+            " UNION ALL SELECT 1 FROM pending_removals WHERE library = ? LIMIT 1",
+            library,
+            library,
+            library,
+        ):
+            raise ArrError("The library returned no titles. The list and presses are unchanged.")
     except ArrError as exc:
         result = {"at": at, "ok": False, "message": str(exc)}
         db.put(f"allow_refresh:{library}", result)
