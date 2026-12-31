@@ -85,6 +85,31 @@ def test_adding_searches_the_whole_library_and_shows_nothing_until_it_is_searche
     assert missing["title"] in words(client.get("/allow?show=all&q=zzz&library=film").text)
 
 
+def test_removing_protection_warns_about_the_delete_tag_on_the_page_and_phone(loaded):
+    _, client, film, _ = loaded
+    assert row(client, 304)["note"] == ""
+    film.tags["cleanup-eligible"][1].add(304)
+    fog = row(client, 304)
+    assert fog["button"]["action"] == "remove"
+    assert "next run" in fog["note"] and "delete" in fog["note"]
+    assert fog["note"] in words(client.get("/allow?q=fog").text)
+    assert fog["note"] == row(client, 304, "?show=all&q=fog")["note"]
+    assert fog["note"] not in words(client.get("/allow?q=kettle").text)
+    film.tags["cleanup-eligible"][1].discard(304)
+    assert row(client, 304)["note"] == ""
+    assert not film.writes()
+
+
+def test_adding_protection_to_a_marked_title_warns_before_removal(loaded):
+    _, client, _, _ = loaded
+    protected = act(client, 302, "add").json()["item"]
+    assert protected["button"]["action"] == "remove"
+    assert "cleanup-eligible" in protected["note"]
+    removed = act(client, 302, "remove").json()["item"]
+    assert removed["button"]["action"] == "add"
+    assert removed["note"] == "Not on the allow list"
+
+
 def test_a_title_is_added_and_taken_off_with_the_one_tag(loaded):
     db, client, film, _ = loaded
     added = act(client, 101, "add")

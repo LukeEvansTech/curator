@@ -11,7 +11,7 @@
     "imdb": "IMDb 6.9 on 12,000 votes",
     "imdb_url": "https://www.imdb.example/find/?q=Orbit+of+Small+Hours+2011&s=tt",
     "why": ["cleanup-keep tag"],
-    "note": "",
+    "note": "Removing cleanup-keep leaves cleanup-eligible in place. The next run will delete this title unless something else protects it.",
     "by_hand": true,
     "button": {
       "action": "remove",

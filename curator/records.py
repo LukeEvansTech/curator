@@ -74,7 +74,7 @@ def _press_for(row: dict, adding: bool) -> dict[str, str] | None:
 
 
 def _allowed(row: dict, adding: bool) -> dict[str, Any]:
-    note = ""
+    note = row["removal_warning"]
     if row["removing"]:
         note = f"Removal not confirmed. Check {row['removing']} in the service and reload."
     elif not row["why"] and adding:
