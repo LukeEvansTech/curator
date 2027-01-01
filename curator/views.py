@@ -105,6 +105,12 @@ def _allowed(
     row["imdb_id"] = ids.get(row["id"], "")
     row["removing"] = removing.get(row["id"])
     row["mine"] = TAG_KEEP in row["tags"]  # added by hand, so this app can take it off
+    row["removal_warning"] = ""
+    if row["mine"] and TAG_DELETE in row["tags"] and not row["removing"]:
+        row["removal_warning"] = (
+            "Removing cleanup-keep leaves cleanup-eligible in place. The next run will delete"
+            " this title unless something else protects it."
+        )
     return row
 
 
