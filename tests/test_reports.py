@@ -13,13 +13,16 @@ from test_phone import same
 
 GENERATED = "2026-11-16T09:00:00Z"  # stands in for when the answer was built, which is now
 TZ = "Europe/London"
-RUNS = [  # library, key, mode, when
-    ("film", "dry-1", "dry-run", "2026-03-01T08:00:00+00:00"),
-    ("film", "act-1", "act", "2026-03-07T08:30:00+00:00"),
-    ("film", "act-2", "act", "2026-03-14T08:30:00+00:00"),
-    ("film", "act-3", "act", "2026-03-21T08:30:00+00:00"),
-    ("tv", "act-1", "act", "2026-03-07T09:30:00+00:00"),
-    ("tv", "act-2", "act", "2026-06-06T23:30:00+00:00"),  # the 7th in London, in summer time
+RUNS = [  # library, key, mode, when, blocks
+    ("film", "dry-1", "dry-run", "2026-03-01T08:00:00+00:00", "[]"),
+    ("film", "act-1", "act", "2026-03-07T08:30:00+00:00", "[]"),
+    ("film", "act-2", "act", "2026-03-14T08:30:00+00:00", "[]"),
+    ("film", "blocked", "act", "2026-03-17T08:30:00+00:00", '["Too many titles to delete"]'),
+    ("film", "act-3", "act", "2026-03-21T08:30:00+00:00", "[]"),
+    # published as a run that deleted, then again as a dry run: what it took is still gone
+    ("tv", "again", "dry-run", "2026-02-28T09:30:00+00:00", "[]"),
+    ("tv", "act-1", "act", "2026-03-07T09:30:00+00:00", "[]"),
+    ("tv", "act-2", "act", "2026-06-06T23:30:00+00:00", "[]"),  # the 7th in London, in summer time
 ]
 ACTIONS = [  # library, id, kind, title, GB, run
     ("film", 901, "would-delete", "The Dry Run Picnic", 999.0, "dry-1"),
@@ -28,6 +31,7 @@ ACTIONS = [  # library, id, kind, title, GB, run
     ("film", 904, "would-delete", "Only Pretend", 500.0, "act-2"),  # simulated in a real run
     ("film", 905, "deleted", "Every Cut of Fog", 1200.0, "act-3"),
     ("tv", 906, "deleted", "Ninety More Weddings", 250.0, "act-1"),
+    ("tv", 907, "deleted", "The Slower Detective", 50.0, "again"),
 ]
 CATALOGUE = [  # library, id, title, year, GB, score, genres
     ("film", 1, "Harbour of Paper Boats", 1994, 20.0, 7.2, '["Drama", "Crime"]'),
@@ -39,28 +43,58 @@ CATALOGUE = [  # library, id, title, year, GB, score, genres
     ("tv", 7, "The Long Allotment", 2015, 100.0, 8.6, '["Drama"]'),
     ("tv", 8, "Kettle Weather", 1988, 50.0, 7.5, '["Comedy", "Reality"]'),
 ]
-VERDICTS = [  # library, id, section, verdict, by, first seen
-    ("film", 101, "going", "delete", "judge", "2026-03-01T08:00:00+00:00"),
-    ("film", 102, "going", "delete", "judge", "2026-03-01T08:00:00+00:00"),
-    ("film", 103, "later", "delete", "judge", "2026-03-01T08:00:00+00:00"),
-    ("film", 104, "kept", "keep", "judge", "2026-03-01T08:00:00+00:00"),
-    ("film", 105, "kept", "keep", "judge", "2026-03-01T08:00:00+00:00"),
-    ("film", 106, "needs_you", "review", "engine", "2026-03-01T08:00:00+00:00"),
-    ("film", 107, "going", "delete", "judge", "2026-03-01T08:00:00+00:00"),
-    ("film", 107, "kept", "keep", "judge", "2026-03-14T08:30:00+00:00"),  # it changed its mind
-    ("tv", 201, "going", "delete", "judge", "2026-03-01T09:00:00+00:00"),
+FIRST = "2026-03-01T08:00:00+00:00"
+VERDICTS = [  # library, id, section, verdict, by, first seen, the document that first listed it
+    ("film", 101, "going", "delete", "judge", FIRST, None),
+    ("film", 102, "going", "delete", "judge", FIRST, None),
+    ("film", 103, "later", "delete", "judge", FIRST, None),
+    ("film", 104, "kept", "keep", "judge", FIRST, None),
+    ("film", 105, "kept", "keep", "judge", FIRST, None),
+    ("film", 106, "needs_you", "review", "engine", FIRST, None),
+    ("film", 107, "going", "delete", "judge", FIRST, None),
+    (
+        "film",
+        107,
+        "kept",
+        "keep",
+        "judge",
+        "2026-03-14T08:30:00+00:00",
+        None,
+    ),  # it changed its mind
+    ("film", 902, "kept", "keep", "judge", FIRST, None),
+    ("film", 903, "kept", "keep", "judge", FIRST, None),
+    ("film", 110, "going", "delete", "judge", FIRST, 1),
+    # written before the press on document 2, and received after it
+    ("film", 110, "kept", "keep", "judge", "2026-03-02T09:00:00+00:00", 3),
+    ("tv", 201, "going", "delete", "judge", "2026-03-01T09:00:00+00:00", None),
 ]
-TAPS = [  # library, id, page, action, confirmed, at, undone
-    ("film", 101, "week", "keep", 1, "2026-03-02T10:00:00Z", None),
-    ("film", 101, "week", "keep", 1, "2026-03-03T10:00:00Z", None),  # pressed twice: one title
-    ("film", 102, "week", "keep", 1, "2026-03-02T10:00:00Z", "2026-03-02T10:05:00Z"),
-    ("film", 104, "week", "delete", 1, "2026-03-02T10:00:00Z", None),
-    ("film", 105, "week", "keep", 1, "2026-03-02T10:00:00Z", None),  # Keep forever: it agreed
-    ("film", 106, "week", "keep", 1, "2026-03-02T10:00:00Z", None),  # no verdict of the judge's
-    ("film", 107, "week", "keep", 1, "2026-03-02T10:00:00Z", None),  # while it meant to delete
-    ("film", 107, "week", "delete", 1, "2026-03-20T10:00:00Z", None),  # once it meant to keep
-    ("tv", 201, "week", "keep", 0, "2026-03-02T10:00:00Z", None),  # the service never showed it
-    ("film", 103, "allow", "add", 1, "2026-03-02T10:00:00Z", None),  # an allow-list press
+PRESSED = "2026-03-02T10:00:00Z"
+TAPS = [  # library, id, page, action, confirmed, at, undone, its note, the document pressed on
+    ("film", 101, "week", "keep", 1, PRESSED, None, "", None),
+    ("film", 101, "week", "keep", 1, "2026-03-03T10:00:00Z", None, "", None),  # twice: one title
+    ("film", 102, "week", "keep", 1, PRESSED, "2026-03-02T10:05:00Z", "undone", None),
+    ("film", 104, "week", "delete", 1, PRESSED, None, "", None),  # marked, its run still to come
+    ("film", 105, "week", "keep", 1, PRESSED, None, "", None),  # Keep forever: it agreed
+    ("film", 106, "week", "keep", 1, PRESSED, None, "", None),  # no verdict of the judge's
+    ("film", 107, "week", "keep", 1, PRESSED, None, "", None),  # while it meant to delete
+    ("film", 107, "week", "delete", 1, "2026-03-20T10:00:00Z", None, "", None),  # once it kept
+    # the run took it, and the next read closed the press: its tag went with the title
+    (
+        "film",
+        902,
+        "week",
+        "delete",
+        1,
+        PRESSED,
+        "2026-03-07T12:23:00Z",
+        "tag removed outside this app",
+        None,
+    ),
+    # taken back, and deleted later all the same: not this press's doing
+    ("film", 903, "week", "delete", 1, PRESSED, "2026-03-02T10:05:00Z", "undone", None),
+    ("film", 110, "week", "keep", 1, PRESSED, None, "", 2),
+    ("tv", 201, "week", "keep", 0, PRESSED, None, "", None),  # the service never showed it
+    ("film", 103, "allow", "add", 1, PRESSED, None, "", None),  # an allow-list press
 ]
 REVIEWS = [  # library, id, mark, section
     ("film", 103, "pass", "going"),
@@ -68,6 +102,7 @@ REVIEWS = [  # library, id, mark, section
     ("film", 102, "later", "going"),  # put off, not let go
     ("film", 105, "pass", "kept"),
     ("film", 107, "pass", "going"),  # the judge keeps it now
+    ("film", 101, "pass", "going"),  # left beside a Keep that stands: kept, not let go
 ]
 
 
@@ -76,9 +111,9 @@ def seed(db):
         con.executemany(
             "INSERT INTO runs (library, run_key, run_id, document_id, version, mode, generated_at,"
             " received_at, next_run_at, cap, blocks, going_n, going_gb, later_n, kept_n, needs_n,"
-            " deleted_n, deleted_gb, summary) VALUES (?, ?, ?, 1, 2, ?, ?, ?, '', 0, '[]', 0, 0,"
+            " deleted_n, deleted_gb, summary) VALUES (?, ?, ?, 1, 2, ?, ?, ?, '', 0, ?, 0, 0,"
             " 0, 0, 0, 0, 0, '{}')",
-            [(lib, key, key, mode, at, at) for lib, key, mode, at in RUNS],
+            [(lib, key, key, mode, at, at, blocks) for lib, key, mode, at, blocks in RUNS],
         )
         con.executemany(
             "INSERT INTO actions (library, item_id, kind, title, size_gb, at, run_key)"
@@ -92,13 +127,14 @@ def seed(db):
         )
         con.executemany(
             "INSERT INTO verdicts (library, item_id, section, verdict, by, reason, proposed_at,"
-            " due_at, simulated, first_run, last_run, first_seen, last_seen)"
-            " VALUES (?, ?, ?, ?, ?, '', '', '', 0, '', '', ?, ?)",
-            [(*row, row[-1]) for row in VERDICTS],
+            " due_at, simulated, first_run, last_run, first_seen, last_seen, first_document)"
+            " VALUES (?, ?, ?, ?, ?, '', '', '', 0, '', '', ?, ?, ?)",
+            [(*row[:6], row[5], row[6]) for row in VERDICTS],
         )
         con.executemany(
             "INSERT INTO taps (library, item_id, page, action, tag, added, confirmed, at,"
-            " undone_at) VALUES (?, ?, ?, ?, 'cleanup-keep', 1, ?, ?, ?)",
+            " undone_at, undo_note, document_id) VALUES (?, ?, ?, ?, 'cleanup-keep', 1, ?, ?, ?,"
+            " ?, ?)",
             TAPS,
         )
         con.executemany(
@@ -130,23 +166,23 @@ def bars(section):
 
 def test_space_freed_counts_real_deletions_only(seeded):
     assert tiles(built(seeded[0])["Space freed"]) == [
-        ("Freed so far", "1.55 TB", "4 titles in 3 runs"),  # neither would-delete is in it
+        ("Freed so far", "1.60 TB", "5 titles in 4 runs"),  # neither would-delete is in it
         ("Films", "1.30 TB", "3 titles"),
-        ("TV", "250.0 GB", "1 title"),
+        ("TV", "300.0 GB", "2 titles"),  # with what the run published again took
         ("Still in the library", "300.0 GB", "7 titles with a file"),
     ]
 
 
-def test_deletions_before_any_library_read_say_the_library_is_not_known(seeded):
+def test_deletions_with_no_library_listed_say_so(seeded):
     seeded[0].run("DELETE FROM catalogue")
     assert tiles(built(seeded[0])["Space freed"])[-1] == (
         "Still in the library",
         "none",
-        "no library read yet",
+        "no title with a file is listed",
     )
 
 
-def test_each_run_is_a_point_in_its_library_and_a_dry_run_is_none(seeded):
+def test_each_run_is_a_point_in_its_library_and_a_dry_or_blocked_run_is_none(seeded):
     section = built(seeded[0])["Freed each run"]
     assert section["kind"] == "trend" and section["figuresLabel"] == "Show the figures"
     film, tv = section["panels"]
@@ -166,8 +202,9 @@ def test_each_run_is_a_point_in_its_library_and_a_dry_run_is_none(seeded):
         "2026-06-06T23:30:00Z",
         "7 Jun 2026 · 0.0 GB · 0 titles",
     )
+    assert tv["points"][0]["label"] == "28 Feb 2026 · 50.0 GB · 1 title"  # its deletion stands
     assert tv["sentence"] == (
-        "The last run, on 7 Jun 2026, deleted nothing; 1 of the 2 runs shown deleted something."
+        "The last run, on 7 Jun 2026, deleted nothing; 2 of the 3 runs shown deleted something."
     )
 
 
@@ -178,16 +215,16 @@ def test_a_chart_shows_a_librarys_latest_runs(seeded, monkeypatch):
     assert film["sentence"] == "The only run, on 21 Mar 2026, freed 1.20 TB (1 title)."
 
 
-def test_a_library_with_no_run_allowed_to_delete_says_so(seeded):
+def test_a_library_with_no_run_free_to_delete_says_so(seeded):
     seeded[0].run("DELETE FROM runs WHERE library = 'tv'")
     _, tv = built(seeded[0])["Freed each run"]["panels"]
-    assert tv["points"] == [] and tv["emptyText"] == "No run has been allowed to delete yet."
+    assert tv["points"] == [] and tv["emptyText"] == "No run has been free to delete yet."
 
 
 def test_against_the_judge_counts_titles_by_the_verdict_held_at_the_press(seeded):
     assert tiles(built(seeded[0])["You against the judge"]) == [
-        ("Kept by you", "2", "of 5 it proposed to delete"),  # 101 and 107
-        ("Deleted by you", "2", "of 3 it proposed to keep"),  # 104 and 107
+        ("Kept by you", "3", "of 6 it proposed to delete"),  # 101, 107 and 110
+        ("Deleted by you", "3", "of 6 it proposed to keep"),  # 104, 107 and 902
         ("Let go by you", "2", "reviewed and left to go"),  # 103 and 201
     ]
 
@@ -203,7 +240,7 @@ def test_space_by_genre_is_measured_against_the_library(seeded):
         ("Crime", 20.0, "20.0 GB", 0.0667),
     ]
     assert "against the 300.0 GB the library holds" in section["note"]
-    assert "add up to more than the library" in section["note"]
+    assert "can add up to more than the library" in section["note"]
     assert section["note"].endswith(" 1 title with no genre is in none.")
 
 
@@ -273,7 +310,7 @@ def test_the_page_and_the_phone_show_the_same_sections(seeded):
     assert answer["sections"] == list(built(db).values())
     for section in answer["sections"]:
         assert f">{section['title']}</h2>" in page.text
-    assert "1.55 TB" in page.text and "against the 300.0 GB the library holds" in page.text
+    assert "1.60 TB" in page.text and "against the 300.0 GB the library holds" in page.text
     same("reports", answer | {"generated": GENERATED})
 
 

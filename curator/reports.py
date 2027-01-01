@@ -1,8 +1,10 @@
 """The Reports page's figures, as the sections ``fieldkit.reports`` draws and the phone reads.
 
-Space freed counts real deletions only: the titles a run that was allowed to delete took. A dry
-run deleted nothing and is in no figure. The library is what Radarr and Sonarr last listed with a
-file; it is replaced at every read and has no history here, so nothing says how it has grown."""
+Space freed counts real deletions only: the titles a run took, never the ones a dry run said it
+would. What the judge proposed in a dry run is a proposal all the same, and a press on it set a
+real tag, so both are in the figures about the judge. The library is what Radarr and Sonarr last
+listed with a file; it is replaced at every read and has no history here, so nothing says how it
+has grown."""
 
 from __future__ import annotations
 
@@ -28,6 +30,12 @@ LATEST = (
     "(SELECT x.id FROM verdicts x WHERE x.library = {0}.library AND x.item_id = {0}.item_id{1}"
     " ORDER BY x.id DESC LIMIT 1)"
 )
+# By a press: made by then, and not first listed by a document that came after the one pressed
+# on (one written before the press can arrive after it). Either document may not be known.
+PRESSED = (
+    " AND x.first_seen <= t.at AND (x.first_document IS NULL OR t.document_id IS NULL"
+    " OR x.first_document <= t.document_id)"
+)
 
 
 def titles(n: int) -> str:
@@ -35,12 +43,15 @@ def titles(n: int) -> str:
 
 
 def acted(con: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Every run that was allowed to delete, oldest first, with how many titles it took and
-    their size. A dry run is left out, and so is a title a run only said it would delete."""
+    """Every run that deleted, and every run that could have and took nothing, oldest first,
+    with how many titles it took and their size. A dry run and a blocked run could not, and a
+    title a run only said it would delete is not counted. A deletion once recorded stays a
+    run's own, whatever a later copy of the run says of its mode: Deleted counts it too."""
     rows = con.execute(
         "SELECT r.library, r.generated_at, COUNT(a.id) n, COALESCE(SUM(a.size_gb), 0.0) gb"
         " FROM runs r LEFT JOIN actions a ON a.library = r.library AND a.run_key = r.run_key"
-        " AND a.kind = 'deleted' WHERE r.mode = 'act' GROUP BY r.library, r.run_key"
+        " AND a.kind = 'deleted' GROUP BY r.library, r.run_key"
+        " HAVING COUNT(a.id) > 0 OR (r.mode = 'act' AND r.blocks IN ('[]', ''))"
     )
     out = [dict(r) | {"at": moment(r["generated_at"])} for r in rows]
     return sorted((r for r in out if r["at"]), key=lambda r: r["at"])
@@ -83,16 +94,16 @@ def space(runs: list[dict[str, Any]], held: list[dict[str, Any]]) -> dict[str, A
         for lib in LIBRARIES:
             size, n = freed([r for r in runs if r["library"] == lib])
             tiles.append((NAMES[lib], size, titles(n)))
-        still: tuple[Any, str] = None, "no library read yet"
+        still: tuple[Any, str] = None, "no title with a file is listed"
         if held:
             still = gb(sum(t["size"] for t in held)), f"{titles(len(held))} with a file"
         tiles.append(("Still in the library", *still))
     return fk.stats(
         "Space freed",
         tiles,
-        note="What the runs that were allowed to delete took. A dry run deleted nothing and is"
-        " not counted. The library is the titles Radarr and Sonarr last listed with a file.",
-        empty="No run has deleted anything, and no library has been read yet.",
+        note="What the runs took. A dry run deleted nothing and is not counted. The library is"
+        " the titles Radarr and Sonarr last listed with a file.",
+        empty="No run has deleted anything, and no title with a file is listed.",
     )
 
 
@@ -105,7 +116,7 @@ def each_run(runs: list[dict[str, Any]], tz: str) -> dict[str, Any]:
     """What each run freed, a chart a library. ``fk.trend`` words a value with no unit, so the
     sentence and each point's words are written here, in GB and titles."""
     zone = ZoneInfo(tz)
-    empty = "No run has been allowed to delete yet."
+    empty = "No run has been free to delete yet."
     panels = []
     for lib in LIBRARIES:
         shown = [r for r in runs if r["library"] == lib][-RUNS:]
@@ -131,16 +142,18 @@ def each_run(runs: list[dict[str, Any]], tz: str) -> dict[str, Any]:
             point["label"] = f"{dmy(r['at'], zone)} · {gb(r['gb'])} · {titles(r['n'])}"
         panels.append(one)
     note = (
-        "Each point is a run that was allowed to delete, at the size of the titles it took; one"
-        f" that took nothing is a point at 0. The last {RUNS} runs of each library at most."
+        "Each point is a run that was free to delete, at the size of the titles it took; one"
+        " that took nothing is a point at 0. A dry run and a blocked run are left out. The last"
+        f" {RUNS} runs of each library at most."
     )
     return fk.trend("Freed each run", [], note=note, empty=empty) | {"panels": panels}
 
 
 def against(con: sqlite3.Connection) -> dict[str, Any]:
     """How often a person overruled the judge, each way, beside how often they let it stand.
-    A press counts as `lists.answers` counts it: one that still stands, against the verdict the
-    title had when it was made."""
+    A press is set against the verdict the title had when it was made, as `lists.answers` sets
+    it. A Keep counts while it stands. A Delete instead counts while it stands and once its
+    title has gone: the tag goes with the title, and the next read closes the press."""
     proposed = dict(
         con.execute(
             "SELECT verdict, COUNT(DISTINCT library || ':' || item_id) FROM verdicts"
@@ -150,18 +163,24 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
     pressed = dict(
         con.execute(
             "SELECT t.action, COUNT(DISTINCT t.library || ':' || t.item_id) FROM taps t"  # nosec B608
-            f" JOIN verdicts v ON v.id = {LATEST.format('t', ' AND x.first_seen <= t.at')}"
-            " WHERE t.added = 1 AND t.confirmed = 1 AND t.undone_at IS NULL AND v.by = 'judge'"
-            " AND ((t.action = 'keep' AND v.verdict = 'delete')"
-            " OR (t.action = 'delete' AND v.verdict = 'keep')) GROUP BY t.action"
+            f" JOIN verdicts v ON v.id = {LATEST.format('t', PRESSED)}"
+            " WHERE t.added = 1 AND t.confirmed = 1 AND v.by = 'judge'"
+            " AND ((t.action = 'keep' AND v.verdict = 'delete' AND t.undone_at IS NULL)"
+            " OR (t.action = 'delete' AND v.verdict = 'keep' AND (t.undone_at IS NULL"
+            # closed by a read, not by Undo, and the title went: the press did what it asked
+            " OR (t.undo_note != 'undone' AND EXISTS (SELECT 1 FROM actions a"
+            " WHERE a.library = t.library AND a.item_id = t.item_id AND a.kind = 'deleted'"
+            " AND a.at >= t.at))))) GROUP BY t.action"
         ).fetchall()
     )
-    # reviews holds one row a title, and a tag added from any page clears it
+    # reviews holds one row a title; a Keep that still stands wins over a pass left beside it
     let_go = con.execute(
         "SELECT COUNT(*) FROM reviews r"  # nosec B608
         f" JOIN verdicts v ON v.id = {LATEST.format('r', '')}"
         " WHERE r.mark = 'pass' AND r.section IN ('going', 'later')"
-        " AND v.by = 'judge' AND v.verdict = 'delete'"
+        " AND v.by = 'judge' AND v.verdict = 'delete' AND NOT EXISTS (SELECT 1 FROM taps k"
+        " WHERE k.library = r.library AND k.item_id = r.item_id AND k.action = 'keep'"
+        " AND k.added = 1 AND k.confirmed = 1 AND k.undone_at IS NULL)"
     ).fetchone()[0]
     tiles = []
     if proposed:
@@ -175,9 +194,10 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
     return fk.stats(
         "You against the judge",
         tiles,
-        note="Each figure counts titles, not presses: a title pressed twice is one, and a press"
-        " that was undone is none. Kept and deleted go by the verdict the judge held when the"
-        " press was made; let go is a title seen in review and left as the judge proposed.",
+        note="Each figure counts titles, not presses, and a press taken back counts for nothing."
+        " Kept and deleted are set against the verdict the judge held when the press was made,"
+        " and deleted includes a title still waiting for its run. Let go is a title seen in"
+        " review and left as the judge proposed.",
         empty="The judge has proposed nothing yet.",
     )
 
@@ -192,7 +212,7 @@ def by_genre(held: list[dict[str, Any]]) -> dict[str, Any]:
     top = sorted(sizes, key=lambda g: (-sizes[g], g))[:GENRES]
     note = (
         f"Each bar is a genre's titles against the {gb(total)} the library holds. A title with"
-        " several genres counts under each, so the bars add up to more than the library."
+        " several genres counts under each, so the bars can add up to more than the library."
     )
     if len(sizes) > len(top):
         note += f" The {len(top)} largest of {len(sizes)} genres."

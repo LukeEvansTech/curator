@@ -4,13 +4,13 @@
     {
       "kind": "stats",
       "title": "Space freed",
-      "note": "What the runs that were allowed to delete took. A dry run deleted nothing and is not counted. The library is the titles Radarr and Sonarr last listed with a file.",
-      "empty": "No run has deleted anything, and no library has been read yet.",
+      "note": "What the runs took. A dry run deleted nothing and is not counted. The library is the titles Radarr and Sonarr last listed with a file.",
+      "empty": "No run has deleted anything, and no title with a file is listed.",
       "items": [
         {
           "label": "Freed so far",
-          "value": "1.55 TB",
-          "note": "4 titles in 3 runs"
+          "value": "1.60 TB",
+          "note": "5 titles in 4 runs"
         },
         {
           "label": "Films",
@@ -19,8 +19,8 @@
         },
         {
           "label": "TV",
-          "value": "250.0 GB",
-          "note": "1 title"
+          "value": "300.0 GB",
+          "note": "2 titles"
         },
         {
           "label": "Still in the library",
@@ -32,14 +32,14 @@
     {
       "kind": "trend",
       "title": "Freed each run",
-      "note": "Each point is a run that was allowed to delete, at the size of the titles it took; one that took nothing is a point at 0. The last 26 runs of each library at most.",
-      "empty": "No run has been allowed to delete yet.",
+      "note": "Each point is a run that was free to delete, at the size of the titles it took; one that took nothing is a point at 0. A dry run and a blocked run are left out. The last 26 runs of each library at most.",
+      "empty": "No run has been free to delete yet.",
       "panels": [
         {
           "title": "Films (GB)",
           "sentence": "The last run, on 21 Mar 2026, freed 1.20 TB (1 title); 2 of the 3 runs shown deleted something.",
           "tone": "plain",
-          "emptyText": "No run has been allowed to delete yet.",
+          "emptyText": "No run has been free to delete yet.",
           "points": [
             {
               "at": "2026-03-07T08:30:00Z",
@@ -95,10 +95,15 @@
         },
         {
           "title": "TV (GB)",
-          "sentence": "The last run, on 7 Jun 2026, deleted nothing; 1 of the 2 runs shown deleted something.",
+          "sentence": "The last run, on 7 Jun 2026, deleted nothing; 2 of the 3 runs shown deleted something.",
           "tone": "plain",
-          "emptyText": "No run has been allowed to delete yet.",
+          "emptyText": "No run has been free to delete yet.",
           "points": [
+            {
+              "at": "2026-02-28T09:30:00Z",
+              "value": 50.0,
+              "label": "28 Feb 2026 · 50.0 GB · 1 title"
+            },
             {
               "at": "2026-03-07T09:30:00Z",
               "value": 250.0,
@@ -132,6 +137,10 @@
           "line": {
             "points": [
               {
+                "at": "2026-02-28T09:30:00Z",
+                "value": 50.0
+              },
+              {
                 "at": "2026-03-07T09:30:00Z",
                 "value": 250.0
               },
@@ -148,18 +157,18 @@
     {
       "kind": "stats",
       "title": "You against the judge",
-      "note": "Each figure counts titles, not presses: a title pressed twice is one, and a press that was undone is none. Kept and deleted go by the verdict the judge held when the press was made; let go is a title seen in review and left as the judge proposed.",
+      "note": "Each figure counts titles, not presses, and a press taken back counts for nothing. Kept and deleted are set against the verdict the judge held when the press was made, and deleted includes a title still waiting for its run. Let go is a title seen in review and left as the judge proposed.",
       "empty": "The judge has proposed nothing yet.",
       "items": [
         {
           "label": "Kept by you",
-          "value": "2",
-          "note": "of 5 it proposed to delete"
+          "value": "3",
+          "note": "of 6 it proposed to delete"
         },
         {
           "label": "Deleted by you",
-          "value": "2",
-          "note": "of 3 it proposed to keep"
+          "value": "3",
+          "note": "of 6 it proposed to keep"
         },
         {
           "label": "Let go by you",
@@ -171,7 +180,7 @@
     {
       "kind": "bars",
       "title": "Where the space is",
-      "note": "Each bar is a genre's titles against the 300.0 GB the library holds. A title with several genres counts under each, so the bars add up to more than the library. 1 title with no genre is in none.",
+      "note": "Each bar is a genre's titles against the 300.0 GB the library holds. A title with several genres counts under each, so the bars can add up to more than the library. 1 title with no genre is in none.",
       "empty": "No title with a file has a genre yet.",
       "rows": [
         {
