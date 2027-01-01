@@ -226,7 +226,7 @@ def attach(  # pylint: disable=too-many-locals
         except ArrError as exc:
             raise fk.Problem(502, f"Not done: {exc}") from exc
         finally:
-            reads.live_cache.pop(press.library, None)
+            reads.forget(press.library)
         row = reads.allow_row(press.library, press.id)
         return {"ok": True, "said": done.message, "item": _allowed(row, True) if row else None}
 

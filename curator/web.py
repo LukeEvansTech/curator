@@ -290,7 +290,7 @@ def create_app(
         "when": when,
         "day": day,
     }
-    api.attach(app, s, db, clients, reads.week_view, shown, reads.live_cache)
+    api.attach(app, s, db, clients, reads.week_view, shown, reads.forget)
     records.attach(app, reads, when, cost)
     posters.attach(app, s, clients)
     # The two routes every app's phone screen reads, over the allow-list refresh ledger.
@@ -395,7 +395,7 @@ def create_app(
         except ArrError as exc:
             return problem(request, 502, f"Not done: {exc}", back=back)
         finally:
-            reads.live_cache.pop(library, None)
+            reads.forget(library)
         if action not in ("undo", "unmark"):
             back += f"{'&' if '?' in back else '?'}last={library}-{item_id}"
         return RedirectResponse(back, status_code=303)
@@ -440,7 +440,7 @@ def create_app(
         except ArrError as exc:
             return problem(request, 502, f"Not done: {exc}")
         finally:
-            reads.live_cache.pop(library, None)
+            reads.forget(library)
         q = lists.searched(request.headers.get("referer", ""))
         return RedirectResponse(f"/{q}#{library}-{int(id)}", status_code=303)
 
@@ -548,7 +548,7 @@ def create_app(
         except ArrError as exc:
             return problem(request, 502, f"Not done: {exc}")
         finally:
-            reads.live_cache.pop(library, None)
+            reads.forget(library)
         # Back to the same filtered view; only a path on this site, never another host.
         target = (
             back

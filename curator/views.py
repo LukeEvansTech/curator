@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import threading
 import time
 from typing import Any
 
@@ -120,6 +121,8 @@ class Views:
     def __init__(self, s: Settings, db: DB, clients: dict[str, TagClient]) -> None:
         self.s, self.db, self.clients = s, db, clients
         self.live_cache: dict[str, tuple[float, dict[str, frozenset[int]]]] = {}
+        self._presses = dict.fromkeys(LIBRARIES, 0)  # how many have ended, for a read under way
+        self._cache_lock = threading.Lock()
 
     def imdb_ids(self, library: str) -> dict[int, str]:
         """Every IMDb id on record for a library, by the service's id for the title."""
@@ -130,9 +133,19 @@ class Views:
         cached = self.live_cache.get(library)
         if cached and not fresh and time.monotonic() - cached[0] < LIVE_TTL:
             return cached[1]
+        began = self._presses[library]
         tags = self.clients[library].tagged()
-        self.live_cache[library] = (time.monotonic(), tags)
+        with self._cache_lock:
+            # One that a press ended during may hold the tags from before it: shown once, not kept.
+            if self._presses[library] == began:
+                self.live_cache[library] = (time.monotonic(), tags)
         return tags
+
+    def forget(self, library: str) -> None:
+        """A press has ended, done or not: the next page reads the tags again."""
+        with self._cache_lock:
+            self._presses[library] += 1
+            self.live_cache.pop(library, None)
 
     def week_view(self, library: str, links: bool = True) -> dict:
         latest = latest_doc(self.db, library)

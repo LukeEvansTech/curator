@@ -2,6 +2,7 @@
 
 from conftest import press, publish, read_now, sample
 from curator import allow
+from curator.arr import TagClient
 
 
 def refreshed(env):
@@ -259,6 +260,28 @@ def test_allow_list_shows_live_decision_tags_without_a_full_refresh(env):
     assert "Grandma" in client.get("/allow").text  # a reload shows it, no refresh needed
     film.tags["cleanup-keep"][1].discard(304)  # removed in Radarr
     assert "Fog Over Fenwick" not in client.get("/allow").text
+
+
+def test_a_search_read_that_a_press_overtakes_is_not_kept(env, monkeypatch):
+    _, client, _, _ = refreshed(env)
+    read, pressed = TagClient.tagged, []
+
+    def overtaken(self):
+        tags = read(self)
+        if not pressed:
+            pressed.append(True)  # the press's own reads, and later pages', are ordinary
+            data = {"library": "film", "id": "303", "action": "add"}
+            reply = client.post("/allow/act", data=data, follow_redirects=False)
+            pressed.append(reply.status_code)
+        return tags
+
+    monkeypatch.setattr(TagClient, "tagged", overtaken)
+    typed = {"Sec-Fetch-Dest": "empty"}  # a search as it is typed: no lock, and the last tags do
+    client.get("/allow", headers=typed)
+    assert pressed == [True, 303]
+    assert (
+        "Grandma" in client.get("/allow", headers=typed).text
+    )  # not the tags from before the press
 
 
 def test_an_unconfirmed_allow_list_removal_releases_a_this_week_keep(env):
