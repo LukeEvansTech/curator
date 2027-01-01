@@ -105,8 +105,8 @@ TAPS = [  # library, id, page, action, confirmed, at, undone, its note, the docu
     ("film", 107, "week", "delete", 1, "2026-03-20T10:00:00Z", None, "", None),  # once it kept
     # the run took it, and a read closed the press before the run's report was written at 08:30
     ("film", 902, "week", "delete", 1, PRESSED, "2026-03-07T06:23:00Z", GONE, None),
-    # taken back; the judge then proposed to delete it itself, and the run took it
-    ("film", 903, "week", "delete", 1, PRESSED, "2026-03-02T10:05:00Z", "undone", None),
+    # its tag was taken off in the service; the judge then proposed to delete it itself
+    ("film", 903, "week", "delete", 1, PRESSED, "2026-03-02T10:05:00Z", GONE, None),
     ("film", 110, "week", "keep", 1, PRESSED, None, "", 2),
     ("film", 111, "week", "keep", 1, PRESSED, None, "", 2),
     ("tv", 201, "week", "keep", 0, PRESSED, None, "", None),  # the service never showed it
@@ -273,6 +273,40 @@ def test_against_the_judge_counts_titles_by_the_verdict_held_at_the_press(seeded
         ("Deleted by you", "3", "of 6 it proposed to keep"),  # 104, 107 and 902
         ("Let go by you", "2", "reviewed and left to go"),  # 103 and 201
     ]
+
+
+def test_a_deletion_is_credited_to_the_press_that_stood_and_to_no_other(seeded):
+    db = seeded[0]
+    with db.tx() as con:
+        # 112: Delete instead, taken back with Undo; deleted later from another list
+        con.execute(
+            "INSERT INTO verdicts (library, item_id, section, verdict, by, reason, proposed_at,"
+            " due_at, simulated, first_run, last_run, first_seen, last_seen)"
+            " VALUES ('film', 112, 'kept', 'keep', 'judge', '', '', '', 0, '', '', ?, ?)",
+            (FIRST, FIRST),
+        )
+        con.execute(
+            "INSERT INTO taps (library, item_id, page, action, tag, added, at, undone_at, undo_note)"
+            " VALUES ('film', 112, 'week', 'delete', 'cleanup-eligible', 1, ?, ?, 'undone')",
+            (PRESSED, "2026-03-02T10:05:00Z"),
+        )
+        con.execute(
+            "INSERT INTO actions (library, item_id, kind, title, size_gb, run_key, at)"
+            " VALUES ('film', 112, 'deleted', 'Gone Another Way', 1.0, 'act-2', ?)",
+            (FILM_2,),
+        )
+        # 902 went by its mark; the judge proposing to delete it long after takes nothing back
+        con.execute(
+            "INSERT INTO verdicts (library, item_id, section, verdict, by, reason, proposed_at,"
+            " due_at, simulated, first_run, last_run, first_seen, last_seen)"
+            " VALUES ('film', 902, 'going', 'delete', 'judge', '', '', '', 0, '', '', ?, ?)",
+            ("2026-05-01T08:00:00+00:00", "2026-05-01T08:00:00+00:00"),
+        )
+    assert tiles(built(db)["You against the judge"])[1] == (
+        "Deleted by you",
+        "3",  # 104, 107 and 902 still, and not 112
+        "of 7 it proposed to keep",
+    )
 
 
 @pytest.mark.parametrize("tag", ALLOW_TAGS)

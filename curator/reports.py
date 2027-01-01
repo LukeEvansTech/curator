@@ -169,9 +169,10 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
     """How often a person overruled the judge, each way, beside how often they let it stand.
     A press is set against the verdict the title had when it was made, as `lists.answers` sets
     it. A Keep counts while it stands. A Delete instead counts while it stands on a title no
-    tag protects, and once the title has gone with the judge never having proposed to delete
-    it since: then only the mark can have sent it. The tag goes with the title and a read
-    closes the press, before or after the run's report is written."""
+    tag protects. Closed, it counts when it was not taken back with Undo and the title went
+    with the judge not having proposed to delete it between the press and the deletion: then
+    only the mark can have sent it. The tag goes with the title and a read closes the press,
+    before or after the run's report is written."""
     proposed = dict(
         con.execute(
             "SELECT verdict, COUNT(DISTINCT library || ':' || item_id) FROM verdicts"
@@ -187,11 +188,12 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
             " OR (t.action = 'delete' AND v.verdict = 'keep' AND CASE WHEN t.undone_at IS NULL"
             " THEN NOT EXISTS (SELECT 1 FROM catalogue c WHERE c.library = t.library"
             f" AND c.id = t.item_id AND ({PROTECTED}))"
-            " ELSE EXISTS (SELECT 1 FROM actions a WHERE a.library = t.library"
-            " AND a.item_id = t.item_id AND a.kind = 'deleted' AND a.at >= t.at)"
-            " AND NOT EXISTS (SELECT 1 FROM verdicts j WHERE j.library = t.library"
-            " AND j.item_id = t.item_id AND j.by = 'judge' AND j.verdict = 'delete'"
-            " AND j.id > v.id) END)) GROUP BY t.action"
+            " ELSE t.undo_note != 'undone' AND EXISTS (SELECT 1 FROM actions a"
+            " WHERE a.library = t.library AND a.item_id = t.item_id AND a.kind = 'deleted'"
+            " AND a.at >= t.at AND NOT EXISTS (SELECT 1 FROM verdicts j"
+            " WHERE j.library = t.library AND j.item_id = t.item_id AND j.by = 'judge'"
+            " AND j.verdict = 'delete' AND j.id > v.id AND j.first_seen <= a.at)) END))"
+            " GROUP BY t.action"
         ).fetchall()
     )
     # reviews holds one row a title; a Keep that still stands wins over a pass left beside it
