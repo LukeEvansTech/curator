@@ -41,6 +41,7 @@ PRESSED = (
 # The tags that win over a mark for deletion in both engines: the allow list's, and the
 # engines' own record that a person dismissed the proposal.
 VETO = (*ALLOW_TAGS, "cleanup-dismissed")
+GONE = "tag removed outside this app"  # the note `allow.reconcile` closes a press with
 PROTECTED = " OR ".join(f"""c.tags LIKE '%"{tag}"%'""" for tag in VETO)
 
 
@@ -171,10 +172,10 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
     """How often a person overruled the judge, each way, beside how often they let it stand.
     A press is set against the verdict the title had when it was made, as `lists.answers` sets
     it. A Keep counts while it stands. A Delete instead counts while it stands on a title no
-    tag protects. Closed, it counts when it was not taken back with Undo and the title went
-    with the judge not having proposed to delete it between the press and the deletion: then
-    only the mark can have sent it. The tag goes with the title and a read closes the press,
-    before or after the run's report is written."""
+    tag protects, and once a read has closed it because its tag went (`GONE`) and the title is
+    recorded as deleted since the press. That says the title was marked against the judge and
+    is gone, and claims no more: which run took it, and why, is the engines' to say. A press
+    taken back with Undo is closed with another note, and counts for nothing."""
     proposed = dict(
         con.execute(
             "SELECT verdict, COUNT(DISTINCT library || ':' || item_id) FROM verdicts"
@@ -190,15 +191,10 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
             " OR (t.action = 'delete' AND v.verdict = 'keep' AND CASE WHEN t.undone_at IS NULL"
             " THEN NOT EXISTS (SELECT 1 FROM catalogue c WHERE c.library = t.library"
             f" AND c.id = t.item_id AND ({PROTECTED}))"
-            " ELSE t.undo_note != 'undone' AND EXISTS (SELECT 1 FROM actions a"
+            f" ELSE t.undo_note = '{GONE}' AND EXISTS (SELECT 1 FROM actions a"
             " WHERE a.library = t.library AND a.item_id = t.item_id AND a.kind = 'deleted'"
-            " AND a.at >= t.at AND NOT EXISTS (SELECT 1 FROM verdicts j"
-            " WHERE j.library = t.library AND j.item_id = t.item_id AND j.by = 'judge'"
-            " AND j.verdict = 'delete' AND j.id > v.id AND j.first_seen <= a.at))"
-            # and it was the last mark before the title went: a later one sent it instead
-            " AND NOT EXISTS (SELECT 1 FROM taps n WHERE n.library = t.library"
-            " AND n.item_id = t.item_id AND n.action = 'delete' AND n.added = 1"
-            " AND n.confirmed = 1 AND n.id > t.id) END))"
+            # as instants: a press is stamped ...Z and a deletion ...+00:00, to the microsecond
+            " AND julianday(a.at) >= julianday(t.at)) END))"
             " GROUP BY t.action"
         ).fetchall()
     )
@@ -224,9 +220,9 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
         "You against the judge",
         tiles,
         note="Each figure counts titles, not presses, and a press taken back counts for nothing."
-        " Kept and deleted are set against the verdict the judge held when the press was made,"
-        " and deleted includes a title still waiting for its run. Let go is a title seen in"
-        " review and left as the judge proposed.",
+        " Kept and deleted are set against the verdict the judge held when the press was made."
+        " Deleted is a title you marked for deletion that is still marked or has since gone."
+        " Let go is a title seen in review and left as the judge proposed.",
         empty="The judge has proposed nothing yet.",
     )
 

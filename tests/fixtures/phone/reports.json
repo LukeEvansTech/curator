@@ -157,7 +157,7 @@
     {
       "kind": "stats",
       "title": "You against the judge",
-      "note": "Each figure counts titles, not presses, and a press taken back counts for nothing. Kept and deleted are set against the verdict the judge held when the press was made, and deleted includes a title still waiting for its run. Let go is a title seen in review and left as the judge proposed.",
+      "note": "Each figure counts titles, not presses, and a press taken back counts for nothing. Kept and deleted are set against the verdict the judge held when the press was made. Deleted is a title you marked for deletion that is still marked or has since gone. Let go is a title seen in review and left as the judge proposed.",
       "empty": "The judge has proposed nothing yet.",
       "items": [
         {

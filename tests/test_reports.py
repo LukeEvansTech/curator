@@ -8,7 +8,7 @@ with Prettier afterwards."""
 # pylint: disable=missing-function-docstring,redefined-outer-name  # one-line tests, a fixture
 
 import pytest
-from curator import reports
+from curator import allow, reports
 from test_phone import same
 
 GENERATED = "2026-11-16T09:00:00Z"  # stands in for when the answer was built, which is now
@@ -92,7 +92,7 @@ VERDICTS = [  # library, id, section, verdict, by, first seen, the document that
     ("tv", 201, "going", "delete", "judge", "2026-03-01T09:00:00+00:00", None),
 ]
 PRESSED = "2026-03-02T10:00:00Z"
-GONE = "tag removed outside this app"
+GONE = reports.GONE
 TAPS = [  # library, id, page, action, confirmed, at, undone, its note, the document pressed on
     ("film", 101, "week", "keep", 1, PRESSED, None, "", None),
     ("film", 101, "week", "keep", 1, "2026-03-03T10:00:00Z", None, "", None),  # twice: one title
@@ -104,8 +104,8 @@ TAPS = [  # library, id, page, action, confirmed, at, undone, its note, the docu
     ("film", 107, "week", "delete", 1, "2026-03-20T10:00:00Z", None, "", None),  # once it kept
     # the run took it, and a read closed the press before the run's report was written at 08:30
     ("film", 902, "week", "delete", 1, PRESSED, "2026-03-07T06:23:00Z", GONE, None),
-    # its tag was taken off in the service; the judge then proposed to delete it itself
-    ("film", 903, "week", "delete", 1, PRESSED, "2026-03-02T10:05:00Z", GONE, None),
+    # taken back with Undo; the judge then proposed to delete it itself, and the run took it
+    ("film", 903, "week", "delete", 1, PRESSED, "2026-03-02T10:05:00Z", "undone", None),
     ("film", 110, "week", "keep", 1, PRESSED, None, "", 2),
     ("film", 111, "week", "keep", 1, PRESSED, None, "", 2),
     ("tv", 201, "week", "keep", 0, PRESSED, None, "", None),  # the service never showed it
@@ -276,59 +276,38 @@ def test_against_the_judge_counts_titles_by_the_verdict_held_at_the_press(seeded
     ]
 
 
-def test_a_deletion_is_credited_to_the_press_that_stood_and_to_no_other(seeded):
+def test_a_mark_counts_once_a_read_closes_it_on_a_title_that_went(seeded):
     db = seeded[0]
     with db.tx() as con:
-        # 112: Delete instead, taken back with Undo; deleted later from another list
-        con.execute(
-            "INSERT INTO verdicts (library, item_id, section, verdict, by, reason, proposed_at,"
-            " due_at, simulated, first_run, last_run, first_seen, last_seen)"
-            " VALUES ('film', 112, 'kept', 'keep', 'judge', '', '', '', 0, '', '', ?, ?)",
-            (FIRST, FIRST),
-        )
-        con.execute(
-            "INSERT INTO taps (library, item_id, page, action, tag, added, at, undone_at, undo_note)"
-            " VALUES ('film', 112, 'week', 'delete', 'cleanup-eligible', 1, ?, ?, 'undone')",
-            (PRESSED, "2026-03-02T10:05:00Z"),
-        )
-        con.execute(
-            "INSERT INTO actions (library, item_id, kind, title, size_gb, run_key, at)"
-            " VALUES ('film', 112, 'deleted', 'Gone Another Way', 1.0, 'act-2', ?)",
-            (FILM_2,),
-        )
-        # 902 went by its mark; the judge proposing to delete it long after takes nothing back
-        con.execute(
-            "INSERT INTO verdicts (library, item_id, section, verdict, by, reason, proposed_at,"
-            " due_at, simulated, first_run, last_run, first_seen, last_seen)"
-            " VALUES ('film', 902, 'going', 'delete', 'judge', '', '', '', 0, '', '', ?, ?)",
-            ("2026-05-01T08:00:00+00:00", "2026-05-01T08:00:00+00:00"),
-        )
-        # 113: its mark was taken off in the service; it went later by a mark from Needs you,
-        # when the judge's verdict was no longer the one that stood
-        for section, verdict, by, seen in (
-            ("kept", "keep", "judge", FIRST),
-            ("needs_you", "review", "engine", "2026-03-04T08:00:00+00:00"),
-        ):
+        # 112: marked in the very second its run's report was written, half a second before
+        # 113: marked, and the Undo landed late: taken back all the same, then deleted another way
+        for item in (112, 113):
             con.execute(
                 "INSERT INTO verdicts (library, item_id, section, verdict, by, reason,"
                 " proposed_at, due_at, simulated, first_run, last_run, first_seen, last_seen)"
-                " VALUES ('film', 113, ?, ?, ?, '', '', '', 0, '', '', ?, ?)",
-                (section, verdict, by, seen, seen),
+                " VALUES ('film', ?, 'kept', 'keep', 'judge', '', '', '', 0, '', '', ?, ?)",
+                (item, FIRST, FIRST),
             )
-        for at, undone in ((PRESSED, "2026-03-03T06:23:00Z"), ("2026-03-05T10:00:00Z", None)):
             con.execute(
-                "INSERT INTO taps (library, item_id, page, action, tag, added, at, undone_at,"
-                " undo_note) VALUES ('film', 113, 'week', 'delete', 'cleanup-eligible', 1, ?, ?, ?)",
-                (at, undone, GONE if undone else ""),
+                "INSERT INTO actions (library, item_id, kind, title, size_gb, run_key, at)"
+                " VALUES ('film', ?, 'deleted', 'Invented', 1.0, 'act-3', ?)",
+                (item, "2026-03-21T08:30:00.500000+00:00"),
             )
         con.execute(
-            "INSERT INTO actions (library, item_id, kind, title, size_gb, run_key, at)"
-            " VALUES ('film', 113, 'deleted', 'Sent From Needs You', 1.0, 'act-1', ?)",
-            (FILM_1,),
+            "INSERT INTO taps (library, item_id, page, action, tag, added, at)"
+            " VALUES ('film', 112, 'week', 'delete', 'cleanup-eligible', 1, ?)",
+            ("2026-03-21T08:30:00Z",),
         )
+        con.execute(
+            "INSERT INTO taps (library, item_id, page, action, tag, added, at, undone_at,"
+            " undo_note) VALUES ('film', 113, 'week', 'delete', 'cleanup-eligible', 1, ?, ?, ?)",
+            (PRESSED, "2026-03-02T10:05:00Z", "undo sent, not confirmed by the service"),
+        )
+    # the next read finds no tag on any title: every open press closes, as the app closes one
+    assert allow.reconcile(db, "film", {}) > 0
     assert tiles(built(db)["You against the judge"])[1] == (
         "Deleted by you",
-        "3",  # 104, 107 and 902 still, and neither 112 nor 113
+        "2",  # 902 and 112 went; 104 and 107 were marked and did not; 903 and 113 were undone
         "of 8 it proposed to keep",
     )
 
