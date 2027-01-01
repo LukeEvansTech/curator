@@ -25,7 +25,7 @@ from fieldkit import scheduler
 from fieldkit.metrics import Family
 from starlette.concurrency import run_in_threadpool
 
-from . import allow, api, buttons, doubt, ingest, lists, posters, records, review
+from . import allow, api, buttons, doubt, ingest, lists, posters, records, reports, review
 from .arr import (
     TAG_DELETE,
     TAG_KEEP,
@@ -52,6 +52,7 @@ TABS = [
     ("allow", "Allow list", "/allow"),
     ("deleted", "Deleted", "/deleted"),
     ("ops", "Ops", "/ops"),
+    ("reports", "Reports", "/reports"),
     ("runs", "Runs", "/runs"),  # last, as in every app
 ]
 POLICY = (
@@ -59,6 +60,9 @@ POLICY = (
     "img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; "
     "connect-src 'self'; frame-ancestors 'none'"
 )
+# The shared Reports page sets a bar's length and a chart's marks in style attributes. Only that
+# page may, and only attributes: a style sheet still has to be this site's own.
+REPORTS_POLICY = POLICY + "; style-src-attr 'unsafe-inline'"
 
 
 def default_clients(s: Settings) -> dict[str, TagClient]:
@@ -102,7 +106,8 @@ def create_app(
     async def headers(request: Request, call_next):
         """Send a policy that loads nothing from elsewhere and runs only this site's own scripts."""
         response = await call_next(request)
-        response.headers["Content-Security-Policy"] = POLICY
+        reports_page = request.url.path == "/reports"
+        response.headers["Content-Security-Policy"] = REPORTS_POLICY if reports_page else POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         # This site's own address goes to this site and to nobody else. `no-referrer` would
@@ -460,6 +465,8 @@ def create_app(
         note="Each read takes the allow list from Radarr and Sonarr.",
         context=lambda _request: {"nav": "runs"},
     )
+
+    reports.mount(app, tpl, db, s.timezone, context=lambda _request: {"nav": "reports"})
 
     def start(trigger: str) -> bool | str:
         return fk_runs.begin(db, read_libraries, trigger)

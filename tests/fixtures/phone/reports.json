@@ -1,0 +1,304 @@
+{
+  "generated": "2026-11-16T09:00:00Z",
+  "sections": [
+    {
+      "kind": "stats",
+      "title": "Space freed",
+      "note": "What the runs that were allowed to delete took. A dry run deleted nothing and is not counted. The library is the titles Radarr and Sonarr last listed with a file.",
+      "empty": "No run has deleted anything, and no library has been read yet.",
+      "items": [
+        {
+          "label": "Freed so far",
+          "value": "1.55 TB",
+          "note": "4 titles in 3 runs"
+        },
+        {
+          "label": "Films",
+          "value": "1.30 TB",
+          "note": "3 titles"
+        },
+        {
+          "label": "TV",
+          "value": "250.0 GB",
+          "note": "1 title"
+        },
+        {
+          "label": "Still in the library",
+          "value": "300.0 GB",
+          "note": "7 titles with a file"
+        }
+      ]
+    },
+    {
+      "kind": "trend",
+      "title": "Freed each run",
+      "note": "Each point is a run that was allowed to delete, at the size of the titles it took; one that took nothing is a point at 0. The last 26 runs of each library at most.",
+      "empty": "No run has been allowed to delete yet.",
+      "panels": [
+        {
+          "title": "Films (GB)",
+          "sentence": "The last run, on 21 Mar 2026, freed 1.20 TB (1 title); 2 of the 3 runs shown deleted something.",
+          "tone": "plain",
+          "emptyText": "No run has been allowed to delete yet.",
+          "points": [
+            {
+              "at": "2026-03-07T08:30:00Z",
+              "value": 100.5,
+              "label": "7 Mar 2026 · 100.5 GB · 2 titles"
+            },
+            {
+              "at": "2026-03-14T08:30:00Z",
+              "value": 0.0,
+              "label": "14 Mar 2026 · 0.0 GB · 0 titles"
+            },
+            {
+              "at": "2026-03-21T08:30:00Z",
+              "value": 1200.0,
+              "label": "21 Mar 2026 · 1.20 TB · 1 title"
+            }
+          ],
+          "ticks": [
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 500,
+              "label": "500"
+            },
+            {
+              "value": 1000,
+              "label": "1,000"
+            },
+            {
+              "value": 1500,
+              "label": "1,500"
+            }
+          ],
+          "refs": [],
+          "line": {
+            "points": [
+              {
+                "at": "2026-03-07T08:30:00Z",
+                "value": 100.5
+              },
+              {
+                "at": "2026-03-14T08:30:00Z",
+                "value": 0.0
+              },
+              {
+                "at": "2026-03-21T08:30:00Z",
+                "value": 1200.0
+              }
+            ]
+          }
+        },
+        {
+          "title": "TV (GB)",
+          "sentence": "The last run, on 7 Jun 2026, deleted nothing; 1 of the 2 runs shown deleted something.",
+          "tone": "plain",
+          "emptyText": "No run has been allowed to delete yet.",
+          "points": [
+            {
+              "at": "2026-03-07T09:30:00Z",
+              "value": 250.0,
+              "label": "7 Mar 2026 · 250.0 GB · 1 title"
+            },
+            {
+              "at": "2026-06-06T23:30:00Z",
+              "value": 0.0,
+              "label": "7 Jun 2026 · 0.0 GB · 0 titles"
+            }
+          ],
+          "ticks": [
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 100,
+              "label": "100"
+            },
+            {
+              "value": 200,
+              "label": "200"
+            },
+            {
+              "value": 300,
+              "label": "300"
+            }
+          ],
+          "refs": [],
+          "line": {
+            "points": [
+              {
+                "at": "2026-03-07T09:30:00Z",
+                "value": 250.0
+              },
+              {
+                "at": "2026-06-06T23:30:00Z",
+                "value": 0.0
+              }
+            ]
+          }
+        }
+      ],
+      "figuresLabel": "Show the figures"
+    },
+    {
+      "kind": "stats",
+      "title": "You against the judge",
+      "note": "Each figure counts titles, not presses: a title pressed twice is one, and a press that was undone is none. Kept and deleted go by the verdict the judge held when the press was made; let go is a title seen in review and left as the judge proposed.",
+      "empty": "The judge has proposed nothing yet.",
+      "items": [
+        {
+          "label": "Kept by you",
+          "value": "2",
+          "note": "of 5 it proposed to delete"
+        },
+        {
+          "label": "Deleted by you",
+          "value": "2",
+          "note": "of 3 it proposed to keep"
+        },
+        {
+          "label": "Let go by you",
+          "value": "2",
+          "note": "reviewed and left to go"
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Where the space is",
+      "note": "Each bar is a genre's titles against the 300.0 GB the library holds. A title with several genres counts under each, so the bars add up to more than the library. 1 title with no genre is in none.",
+      "empty": "No title with a file has a genre yet.",
+      "rows": [
+        {
+          "label": "Drama",
+          "value": 210.0,
+          "text": "210.0 GB",
+          "share": 0.7
+        },
+        {
+          "label": "Comedy",
+          "value": 80.0,
+          "text": "80.0 GB",
+          "share": 0.2667
+        },
+        {
+          "label": "Adventure",
+          "value": 50.0,
+          "text": "50.0 GB",
+          "share": 0.1667
+        },
+        {
+          "label": "Reality",
+          "value": 50.0,
+          "text": "50.0 GB",
+          "share": 0.1667
+        },
+        {
+          "label": "Science Fiction",
+          "value": 40.0,
+          "text": "40.0 GB",
+          "share": 0.1333
+        },
+        {
+          "label": "Crime",
+          "value": 20.0,
+          "text": "20.0 GB",
+          "share": 0.0667
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Library ratings",
+      "note": "6 of the 7 titles with a file, by IMDb score. 1 with no score is left out.",
+      "empty": "No title with a file has an IMDb score yet.",
+      "rows": [
+        {
+          "label": "Under 5",
+          "value": 1,
+          "text": "1",
+          "share": 1.0
+        },
+        {
+          "label": "5 to 6",
+          "value": 0,
+          "text": "0",
+          "share": 0.0
+        },
+        {
+          "label": "6 to 6.5",
+          "value": 1,
+          "text": "1",
+          "share": 1.0
+        },
+        {
+          "label": "6.5 to 7",
+          "value": 0,
+          "text": "0",
+          "share": 0.0
+        },
+        {
+          "label": "7 to 7.5",
+          "value": 1,
+          "text": "1",
+          "share": 1.0
+        },
+        {
+          "label": "7.5 to 8",
+          "value": 1,
+          "text": "1",
+          "share": 1.0
+        },
+        {
+          "label": "8 to 8.5",
+          "value": 1,
+          "text": "1",
+          "share": 1.0
+        },
+        {
+          "label": "8.5 or more",
+          "value": 1,
+          "text": "1",
+          "share": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Library by decade",
+      "note": "Titles with a file by the decade of their year, then the space they take. 1 with no year is left out.",
+      "empty": "No title with a file has a year yet.",
+      "rows": [
+        {
+          "label": "1980s",
+          "value": 1,
+          "text": "1 · 50.0 GB",
+          "share": 0.3333
+        },
+        {
+          "label": "1990s",
+          "value": 1,
+          "text": "1 · 20.0 GB",
+          "share": 0.3333
+        },
+        {
+          "label": "2000s",
+          "value": 1,
+          "text": "1 · 30.0 GB",
+          "share": 0.3333
+        },
+        {
+          "label": "2010s",
+          "value": 3,
+          "text": "3 · 190.0 GB",
+          "share": 1.0
+        }
+      ]
+    }
+  ]
+}

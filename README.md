@@ -40,6 +40,7 @@ next weekly run    ─▶ the engine's plan reads the tags
 | `/allow`                        | Protected titles and why (rating bar, `keep`, `cleanup-keep`); search to add one      |
 | `/deleted`                      | What went, largest first, and what a restore needs                                    |
 | `/ops`                          | Last document per library, refused publishes, tags in the services, refresh           |
+| `/reports`                      | Space freed, presses against the judge, the library by genre, rating and decade       |
 | `/poster/{library}/{id}`        | A title's poster, fetched from its service once and kept; `?w=500` is the large one   |
 | `/health`, `/metrics`           | Liveness; `curator_last_document_timestamp_seconds{library}` and more                 |
 
@@ -68,6 +69,7 @@ and `/api/v1/answers/{library}` to the judge jobs.
 | `GET /api/v1/engine-runs?library=`        | `/runs/engines` | The engines' weekly runs, newest first                                           |
 | `GET /api/v1/engine-runs/{library}/{key}` | `/run`          | One run: its counts, its plan and judge, what it took and its digest             |
 | `GET /api/v1/titles/{library}/{id}`       | `/title`        | One title: how it stands, its verdicts, what was done to it and its taps         |
+| `GET /api/v1/reports`                     | `/reports`      | The Reports page's sections: tiles, bars and charts, each with its note          |
 
 Status, runs, errors and lists have the shapes fieldkit's `api` module gives every app: an error is
 `{"error": "..."}`, and a list is `items`, `page`, `pages`, `per_page` and `total`. The deleted list

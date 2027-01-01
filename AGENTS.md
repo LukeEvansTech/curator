@@ -15,7 +15,8 @@ allow-list read: see "Different from the other apps".
 - Layout: `document.py` (validation, pure), `ingest.py` (document into tables), `buttons.py` (the
   only tag writes), `arr.py` (the only network code, sent through fieldkit's `net.request`), `allow.py` (allow list), `views.py`
   (what the pages and the phone show), `text.py` (its wording), `web.py` and `templates/` (pages),
-  `api.py` and `records.py` (the phone), `posters.py`, `db.py` (schema),
+  `api.py` and `records.py` (the phone), `reports.py` (the Reports page's figures; fieldkit draws
+  them and sends the phone the same), `posters.py`, `db.py` (schema),
   `migrate.py` (opens the database and brings an older one up to date).
 - One at a time: `/review` asks about the first title in a list that still needs an answer
   (`review.py`; lists are `due`, `later`, `kept`). Keep and Delete instead go through
@@ -34,7 +35,8 @@ allow-list read: see "Different from the other apps".
   code, never in `api.py` alone. A field once released is kept; add, do not rename.
   The server sends the words the phone shows, with a tone (`review.badge`, `review.outlook`,
   `review.said`, `lists.deleted_badge`); the phone words nothing itself. Each answer the phone
-  reads has a fixture in `tests/fixtures/phone/`, held equal to its route by `tests/test_phone.py`;
+  reads has a fixture in `tests/fixtures/phone/`, held equal to its route by `tests/test_phone.py`
+  (the Reports answer by `tests/test_reports.py`);
   write them again there and copy them to curator-ios when an answer changes.
   `/api/v1/answers/{library}` is the one endpoint the phone does not use: the judge job reads it
   before each run (`lists.answers`), and the cluster's network policy opens that path to it by
@@ -116,7 +118,7 @@ Not needed for wording, prompts, sources, version pins, or a fix inside logic on
   is left alone and never becomes undoable.
 - **All document and service text is untrusted.** Autoescape stays on; never `| safe`,
   `Markup` or a raw string into HTML. The pages run only the shared design script,
-  served from this app's own address, no inline script, and load nothing from elsewhere (the content security policy in `web.py` enforces it). A poster is served from this app's own
+  served from this app's own address, no inline script, and load nothing from elsewhere (the content security policy in `web.py` enforces it). Only `/reports` may set a style attribute: the shared Reports page sizes its bars and places its chart marks with one. A poster is served from this app's own
   address, only when it is small and starts with an image's bytes; the service's word for its
   type is not used. IMDb is a link, never a load, and carries no referrer.
 - **Publish checks run in this order:** known library, key configured, size, signature
