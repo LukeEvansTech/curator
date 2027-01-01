@@ -13,25 +13,44 @@ from test_phone import same
 
 GENERATED = "2026-11-16T09:00:00Z"  # stands in for when the answer was built, which is now
 TZ = "Europe/London"
+FILM_1, FILM_2, FILM_3 = (f"2026-03-{day}T08:30:00+00:00" for day in ("07", "14", "21"))
+TV_0, TV_1 = "2026-02-21T09:30:00+00:00", "2026-03-07T09:30:00+00:00"
 RUNS = [  # library, key, mode, when, blocks
     ("film", "dry-1", "dry-run", "2026-03-01T08:00:00+00:00", "[]"),
-    ("film", "act-1", "act", "2026-03-07T08:30:00+00:00", "[]"),
-    ("film", "act-2", "act", "2026-03-14T08:30:00+00:00", "[]"),
+    ("film", "act-1", "act", FILM_1, "[]"),
+    ("film", "act-2", "act", FILM_2, "[]"),
     ("film", "blocked", "act", "2026-03-17T08:30:00+00:00", '["Too many titles to delete"]'),
-    ("film", "act-3", "act", "2026-03-21T08:30:00+00:00", "[]"),
-    # published as a run that deleted, then again as a dry run: what it took is still gone
+    ("film", "act-3", "act", FILM_3, "[]"),
+    # published as a run that deleted, then a week on as a dry run: what it took is still gone
     ("tv", "again", "dry-run", "2026-02-28T09:30:00+00:00", "[]"),
-    ("tv", "act-1", "act", "2026-03-07T09:30:00+00:00", "[]"),
+    ("tv", "act-1", "act", TV_1, "[]"),
     ("tv", "act-2", "act", "2026-06-06T23:30:00+00:00", "[]"),  # the 7th in London, in summer time
 ]
-ACTIONS = [  # library, id, kind, title, GB, run
-    ("film", 901, "would-delete", "The Dry Run Picnic", 999.0, "dry-1"),
-    ("film", 902, "deleted", "Mega Gator Returns", 40.0, "act-1"),
-    ("film", 903, "deleted", "Lava Bear at Sea", 60.5, "act-1"),
-    ("film", 904, "would-delete", "Only Pretend", 500.0, "act-2"),  # simulated in a real run
-    ("film", 905, "deleted", "Every Cut of Fog", 1200.0, "act-3"),
-    ("tv", 906, "deleted", "Ninety More Weddings", 250.0, "act-1"),
-    ("tv", 907, "deleted", "The Slower Detective", 50.0, "again"),
+ACTIONS = [  # library, id, kind, title, GB, run, when
+    (
+        "film",
+        901,
+        "would-delete",
+        "The Dry Run Picnic",
+        999.0,
+        "dry-1",
+        "2026-03-01T08:00:00+00:00",
+    ),
+    ("film", 902, "deleted", "Mega Gator Returns", 40.0, "act-1", FILM_1),
+    ("film", 903, "deleted", "Lava Bear at Sea", 60.5, "act-1", FILM_1),
+    (
+        "film",
+        904,
+        "would-delete",
+        "Only Pretend",
+        500.0,
+        "act-2",
+        FILM_2,
+    ),  # simulated in a real run
+    ("film", 905, "deleted", "Every Cut of Fog", 1200.0, "act-3", FILM_3),
+    ("film", 908, "deleted", "No Size Given", None, "act-3", FILM_3),
+    ("tv", 906, "deleted", "Ninety More Weddings", 250.0, "act-1", TV_1),
+    ("tv", 907, "deleted", "The Slower Detective", 50.0, "again", TV_0),  # when it was made
 ]
 CATALOGUE = [  # library, id, title, year, GB, score, genres
     ("film", 1, "Harbour of Paper Boats", 1994, 20.0, 7.2, '["Drama", "Crime"]'),
@@ -66,6 +85,8 @@ VERDICTS = [  # library, id, section, verdict, by, first seen, the document that
     ("film", 110, "going", "delete", "judge", FIRST, 1),
     # written before the press on document 2, and received after it
     ("film", 110, "kept", "keep", "judge", "2026-03-02T09:00:00+00:00", 3),
+    # its publisher's clock ran half a minute ahead of the press made on it
+    ("film", 111, "going", "delete", "judge", "2026-03-02T10:00:30+00:00", 2),
     ("tv", 201, "going", "delete", "judge", "2026-03-01T09:00:00+00:00", None),
 ]
 PRESSED = "2026-03-02T10:00:00Z"
@@ -93,6 +114,7 @@ TAPS = [  # library, id, page, action, confirmed, at, undone, its note, the docu
     # taken back, and deleted later all the same: not this press's doing
     ("film", 903, "week", "delete", 1, PRESSED, "2026-03-02T10:05:00Z", "undone", None),
     ("film", 110, "week", "keep", 1, PRESSED, None, "", 2),
+    ("film", 111, "week", "keep", 1, PRESSED, None, "", 2),
     ("tv", 201, "week", "keep", 0, PRESSED, None, "", None),  # the service never showed it
     ("film", 103, "allow", "add", 1, PRESSED, None, "", None),  # an allow-list press
 ]
@@ -116,8 +138,8 @@ def seed(db):
             [(lib, key, key, mode, at, at, blocks) for lib, key, mode, at, blocks in RUNS],
         )
         con.executemany(
-            "INSERT INTO actions (library, item_id, kind, title, size_gb, at, run_key)"
-            " VALUES (?, ?, ?, ?, ?, '2026-03-07T08:30:00+00:00', ?)",
+            "INSERT INTO actions (library, item_id, kind, title, size_gb, run_key, at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
             ACTIONS,
         )
         con.executemany(
@@ -166,8 +188,8 @@ def bars(section):
 
 def test_space_freed_counts_real_deletions_only(seeded):
     assert tiles(built(seeded[0])["Space freed"]) == [
-        ("Freed so far", "1.60 TB", "5 titles in 4 runs"),  # neither would-delete is in it
-        ("Films", "1.30 TB", "3 titles"),
+        ("Freed so far", "1.60 TB", "6 titles in 4 runs"),  # neither would-delete is in it
+        ("Films", "1.30 TB", "4 titles"),
         ("TV", "300.0 GB", "2 titles"),  # with what the run published again took
         ("Still in the library", "300.0 GB", "7 titles with a file"),
     ]
@@ -190,11 +212,11 @@ def test_each_run_is_a_point_in_its_library_and_a_dry_or_blocked_run_is_none(see
     assert [(p["at"], p["value"], p["label"]) for p in film["points"]] == [
         ("2026-03-07T08:30:00Z", 100.5, "7 Mar 2026 · 100.5 GB · 2 titles"),
         ("2026-03-14T08:30:00Z", 0.0, "14 Mar 2026 · 0.0 GB · 0 titles"),
-        ("2026-03-21T08:30:00Z", 1200.0, "21 Mar 2026 · 1.20 TB · 1 title"),
+        ("2026-03-21T08:30:00Z", 1200.0, "21 Mar 2026 · 1.20 TB · 2 titles"),
     ]
     assert film["line"]["points"] == [{"at": p["at"], "value": p["value"]} for p in film["points"]]
     assert film["sentence"] == (
-        "The last run, on 21 Mar 2026, freed 1.20 TB (1 title);"
+        "The last run, on 21 Mar 2026, freed 1.20 TB (2 titles);"
         " 2 of the 3 runs shown deleted something."
     )
     # a point is at its instant, and is named for its day where the app is
@@ -202,7 +224,8 @@ def test_each_run_is_a_point_in_its_library_and_a_dry_or_blocked_run_is_none(see
         "2026-06-06T23:30:00Z",
         "7 Jun 2026 · 0.0 GB · 0 titles",
     )
-    assert tv["points"][0]["label"] == "28 Feb 2026 · 50.0 GB · 1 title"  # its deletion stands
+    # published again a week on as a dry run: its deletion stands, on the day it was made
+    assert tv["points"][0]["label"] == "21 Feb 2026 · 50.0 GB · 1 title"
     assert tv["sentence"] == (
         "The last run, on 7 Jun 2026, deleted nothing; 2 of the 3 runs shown deleted something."
     )
@@ -212,7 +235,7 @@ def test_a_chart_shows_a_librarys_latest_runs(seeded, monkeypatch):
     monkeypatch.setattr(reports, "RUNS", 1)
     film, _ = built(seeded[0])["Freed each run"]["panels"]
     assert [p["at"] for p in film["points"]] == ["2026-03-21T08:30:00Z"]
-    assert film["sentence"] == "The only run, on 21 Mar 2026, freed 1.20 TB (1 title)."
+    assert film["sentence"] == "The only run, on 21 Mar 2026, freed 1.20 TB (2 titles)."
 
 
 def test_a_library_with_no_run_free_to_delete_says_so(seeded):
@@ -223,10 +246,26 @@ def test_a_library_with_no_run_free_to_delete_says_so(seeded):
 
 def test_against_the_judge_counts_titles_by_the_verdict_held_at_the_press(seeded):
     assert tiles(built(seeded[0])["You against the judge"]) == [
-        ("Kept by you", "3", "of 6 it proposed to delete"),  # 101, 107 and 110
+        ("Kept by you", "4", "of 7 it proposed to delete"),  # 101, 107, 110 and 111
         ("Deleted by you", "3", "of 6 it proposed to keep"),  # 104, 107 and 902
         ("Let go by you", "2", "reviewed and left to go"),  # 103 and 201
     ]
+
+
+def test_a_delete_mark_under_a_keep_tag_is_no_deletion(seeded):
+    seeded[0].run(  # 104 is marked for deletion; a cleanup-keep added on the allow list wins
+        "UPDATE catalogue SET id = 104, tags = ? WHERE library = 'film' AND id = 1",
+        '["cleanup-eligible", "cleanup-keep"]',
+    )
+    assert tiles(built(seeded[0])["You against the judge"])[1][:2] == ("Deleted by you", "2")
+
+
+def test_deletions_with_no_size_are_counted_and_said(seeded):
+    assert built(seeded[0])["Space freed"]["note"].endswith(
+        " 1 title went with no size recorded, so more was freed than this."
+    )
+    seeded[0].run("DELETE FROM actions WHERE size_gb IS NULL")
+    assert built(seeded[0])["Space freed"]["note"].endswith("last listed with a file.")
 
 
 def test_space_by_genre_is_measured_against_the_library(seeded):

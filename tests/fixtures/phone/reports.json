@@ -4,18 +4,18 @@
     {
       "kind": "stats",
       "title": "Space freed",
-      "note": "What the runs took. A dry run deleted nothing and is not counted. The library is the titles Radarr and Sonarr last listed with a file.",
+      "note": "What the runs took. A dry run deleted nothing and is not counted. The library is the titles Radarr and Sonarr last listed with a file. 1 title went with no size recorded, so more was freed than this.",
       "empty": "No run has deleted anything, and no title with a file is listed.",
       "items": [
         {
           "label": "Freed so far",
           "value": "1.60 TB",
-          "note": "5 titles in 4 runs"
+          "note": "6 titles in 4 runs"
         },
         {
           "label": "Films",
           "value": "1.30 TB",
-          "note": "3 titles"
+          "note": "4 titles"
         },
         {
           "label": "TV",
@@ -37,7 +37,7 @@
       "panels": [
         {
           "title": "Films (GB)",
-          "sentence": "The last run, on 21 Mar 2026, freed 1.20 TB (1 title); 2 of the 3 runs shown deleted something.",
+          "sentence": "The last run, on 21 Mar 2026, freed 1.20 TB (2 titles); 2 of the 3 runs shown deleted something.",
           "tone": "plain",
           "emptyText": "No run has been free to delete yet.",
           "points": [
@@ -54,7 +54,7 @@
             {
               "at": "2026-03-21T08:30:00Z",
               "value": 1200.0,
-              "label": "21 Mar 2026 · 1.20 TB · 1 title"
+              "label": "21 Mar 2026 · 1.20 TB · 2 titles"
             }
           ],
           "ticks": [
@@ -100,9 +100,9 @@
           "emptyText": "No run has been free to delete yet.",
           "points": [
             {
-              "at": "2026-02-28T09:30:00Z",
+              "at": "2026-02-21T09:30:00Z",
               "value": 50.0,
-              "label": "28 Feb 2026 · 50.0 GB · 1 title"
+              "label": "21 Feb 2026 · 50.0 GB · 1 title"
             },
             {
               "at": "2026-03-07T09:30:00Z",
@@ -137,7 +137,7 @@
           "line": {
             "points": [
               {
-                "at": "2026-02-28T09:30:00Z",
+                "at": "2026-02-21T09:30:00Z",
                 "value": 50.0
               },
               {
@@ -162,8 +162,8 @@
       "items": [
         {
           "label": "Kept by you",
-          "value": "3",
-          "note": "of 6 it proposed to delete"
+          "value": "4",
+          "note": "of 7 it proposed to delete"
         },
         {
           "label": "Deleted by you",

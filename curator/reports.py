@@ -30,11 +30,12 @@ LATEST = (
     "(SELECT x.id FROM verdicts x WHERE x.library = {0}.library AND x.item_id = {0}.item_id{1}"
     " ORDER BY x.id DESC LIMIT 1)"
 )
-# By a press: made by then, and not first listed by a document that came after the one pressed
-# on (one written before the press can arrive after it). Either document may not be known.
+# By a press: first listed no later than the document pressed on. The clock decides only when
+# a document is not known: one written before a press can arrive after it, and a publisher's
+# clock can run ahead of this app's.
 PRESSED = (
-    " AND x.first_seen <= t.at AND (x.first_document IS NULL OR t.document_id IS NULL"
-    " OR x.first_document <= t.document_id)"
+    " AND CASE WHEN x.first_document IS NULL OR t.document_id IS NULL THEN x.first_seen <= t.at"
+    " ELSE x.first_document <= t.document_id END"
 )
 
 
@@ -46,9 +47,11 @@ def acted(con: sqlite3.Connection) -> list[dict[str, Any]]:
     """Every run that deleted, and every run that could have and took nothing, oldest first,
     with how many titles it took and their size. A dry run and a blocked run could not, and a
     title a run only said it would delete is not counted. A deletion once recorded stays a
-    run's own, whatever a later copy of the run says of its mode: Deleted counts it too."""
+    run's own, at the time it was made, whatever a later copy of the run says of its mode or
+    its time: Deleted counts it too. ``unsized`` is how many had no size recorded."""
     rows = con.execute(
-        "SELECT r.library, r.generated_at, COUNT(a.id) n, COALESCE(SUM(a.size_gb), 0.0) gb"
+        "SELECT r.library, COALESCE(MIN(a.at), r.generated_at) generated_at, COUNT(a.id) n,"
+        " COALESCE(SUM(a.size_gb), 0.0) gb, COUNT(a.id) - COUNT(a.size_gb) unsized"
         " FROM runs r LEFT JOIN actions a ON a.library = r.library AND a.run_key = r.run_key"
         " AND a.kind = 'deleted' GROUP BY r.library, r.run_key"
         " HAVING COUNT(a.id) > 0 OR (r.mode = 'act' AND r.blocks IN ('[]', ''))"
@@ -98,11 +101,17 @@ def space(runs: list[dict[str, Any]], held: list[dict[str, Any]]) -> dict[str, A
         if held:
             still = gb(sum(t["size"] for t in held)), f"{titles(len(held))} with a file"
         tiles.append(("Still in the library", *still))
+    note = (
+        "What the runs took. A dry run deleted nothing and is not counted. The library is the"
+        " titles Radarr and Sonarr last listed with a file."
+    )
+    unsized = sum(r["unsized"] for r in runs)
+    if unsized:
+        note += f" {titles(unsized)} went with no size recorded, so more was freed than this."
     return fk.stats(
         "Space freed",
         tiles,
-        note="What the runs took. A dry run deleted nothing and is not counted. The library is"
-        " the titles Radarr and Sonarr last listed with a file.",
+        note=note,
         empty="No run has deleted anything, and no title with a file is listed.",
     )
 
@@ -152,8 +161,9 @@ def each_run(runs: list[dict[str, Any]], tz: str) -> dict[str, Any]:
 def against(con: sqlite3.Connection) -> dict[str, Any]:
     """How often a person overruled the judge, each way, beside how often they let it stand.
     A press is set against the verdict the title had when it was made, as `lists.answers` sets
-    it. A Keep counts while it stands. A Delete instead counts while it stands and once its
-    title has gone: the tag goes with the title, and the next read closes the press."""
+    it. A Keep counts while it stands. A Delete instead counts while it stands on a title
+    that carries no cleanup-keep, which would win, and once the title went while it stood:
+    the tag goes with the title, and the next read closes the press."""
     proposed = dict(
         con.execute(
             "SELECT verdict, COUNT(DISTINCT library || ':' || item_id) FROM verdicts"
@@ -166,11 +176,12 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
             f" JOIN verdicts v ON v.id = {LATEST.format('t', PRESSED)}"
             " WHERE t.added = 1 AND t.confirmed = 1 AND v.by = 'judge'"
             " AND ((t.action = 'keep' AND v.verdict = 'delete' AND t.undone_at IS NULL)"
-            " OR (t.action = 'delete' AND v.verdict = 'keep' AND (t.undone_at IS NULL"
-            # closed by a read, not by Undo, and the title went: the press did what it asked
-            " OR (t.undo_note != 'undone' AND EXISTS (SELECT 1 FROM actions a"
-            " WHERE a.library = t.library AND a.item_id = t.item_id AND a.kind = 'deleted'"
-            " AND a.at >= t.at))))) GROUP BY t.action"
+            " OR (t.action = 'delete' AND v.verdict = 'keep' AND CASE WHEN t.undone_at IS NULL"
+            " THEN NOT EXISTS (SELECT 1 FROM catalogue c WHERE c.library = t.library"
+            """ AND c.id = t.item_id AND c.tags LIKE '%"cleanup-keep"%')"""
+            " ELSE EXISTS (SELECT 1 FROM actions a WHERE a.library = t.library"
+            " AND a.item_id = t.item_id AND a.kind = 'deleted' AND a.at >= t.at"
+            " AND a.at <= t.undone_at) END)) GROUP BY t.action"
         ).fetchall()
     )
     # reviews holds one row a title; a Keep that still stands wins over a pass left beside it
