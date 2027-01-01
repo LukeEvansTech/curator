@@ -169,6 +169,67 @@ def test_a_failed_read_keeps_the_last_good_copy_and_says_so(env):
     assert 'curator_allow_refresh_ok{library="film"} 0' in client.get("/metrics").text
 
 
+def test_an_empty_read_keeps_the_last_copy_and_undo_until_the_library_recovers(env):
+    db, client, film, tv = refreshed(env)
+    publish(client, "film", sample("film-v1"))
+    assert press(client, 101, "keep").status_code == 303
+    query = "SELECT * FROM catalogue WHERE library = 'film' ORDER BY id"
+    saved = db.all(query)
+    titles, film.titles = film.titles, []
+    tv.titles.pop()
+    read_now(client)
+    assert db.all(query) == saved
+    assert db.get("allow_refresh:film", {})["ok"] is False
+    last = db.one("SELECT status, listings FROM fk_runs ORDER BY id DESC LIMIT 1")
+    assert (last["status"], last["listings"]) == ("partial", 1)
+    assert db.one("SELECT count(*) AS n FROM catalogue WHERE library = 'tv'")["n"] == 1
+
+    film.titles = titles
+    read_now(client)
+    assert db.get("allow_refresh:film", {})["ok"] is True
+    assert press(client, 101, "undo").status_code == 303
+    assert 101 not in film.carrying("cleanup-keep")
+
+
+def test_an_empty_first_read_is_valid_without_anything_to_lose(env):
+    _, db, client, film, _ = env
+    film.titles.clear()
+    read_now(client)
+    assert db.get("allow_refresh:film", {})["ok"] is True
+    assert db.one("SELECT status FROM fk_runs")["status"] == "success"
+
+
+def test_an_empty_read_keeps_a_cached_library_even_without_presses(env):
+    db, client, _, tv = refreshed(env)
+    tv.titles.clear()
+    read_now(client)
+    assert db.one("SELECT count(*) AS n FROM catalogue WHERE library = 'tv'")["n"] == 2
+    assert db.get("allow_refresh:tv", {})["ok"] is False
+    assert db.get("allow_refresh:film", {})["ok"] is True
+
+
+def test_a_press_can_precede_the_first_library_read(env):
+    _, db, client, film, _ = env
+    publish(client, "film", sample("film-v1"))
+    assert press(client, 101, "keep").status_code == 303
+    film.titles.clear()
+    read_now(client)
+    assert db.get("allow_refresh:film", {})["ok"] is False
+    assert press(client, 101, "undo").status_code == 303
+    assert 101 not in film.carrying("cleanup-keep")
+
+
+def test_an_empty_read_cannot_confirm_a_pending_removal(env):
+    _, db, client, film, _ = env
+    publish(client, "film", sample("film-v1"))
+    assert press(client, 101, "keep").status_code == 303
+    film.ignore.add(101)
+    assert press(client, 101, "undo").status_code == 502
+    film.titles.clear()
+    read_now(client)
+    assert allow.removals(db, "film") == {101: "cleanup-keep"}
+
+
 def test_refresh_shares_the_lock_with_tag_changes():
     from curator import buttons
 

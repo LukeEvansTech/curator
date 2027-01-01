@@ -23,6 +23,10 @@ next weekly run    ─▶ the engine's plan reads the tags
   held answers 200.
 - **Writes.** Only the two tags above, only through the services' APIs. It never deletes, never
   touches `keep`, and never writes to the engines' state.
+- **Empty library reads.** If Radarr or Sonarr returns no titles while Curator has a cached list,
+  an open Undo or a removal awaiting confirmation for that library, the read fails for that
+  library. Curator keeps the list and presses until it gets a non-empty read. A new library
+  with no presses can start empty.
 
 ## Pages
 
