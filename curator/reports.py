@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from fieldkit import pages
 from fieldkit import reports as fk
 
+from .arr import ALLOW_TAGS
 from .db import DB
 from .document import LIBRARIES, moment
 from .text import NAMES, gb
@@ -37,27 +38,35 @@ PRESSED = (
     " AND CASE WHEN x.first_document IS NULL OR t.document_id IS NULL THEN x.first_seen <= t.at"
     " ELSE x.first_document <= t.document_id END"
 )
+# A title's cached tags hold one that protects it: both engines let such a tag win over a mark.
+PROTECTED = " OR ".join(f"""c.tags LIKE '%"{tag}"%'""" for tag in ALLOW_TAGS)
 
 
 def titles(n: int) -> str:
     return pages.count(n, "title", sep=True)
 
 
+def counted(run: dict[str, Any]) -> str:
+    """ "2 titles", and how many of them went with no size recorded: those add no space."""
+    return titles(run["n"]) + (f", {run['unsized']} with no size" if run["unsized"] else "")
+
+
 def acted(con: sqlite3.Connection) -> list[dict[str, Any]]:
     """Every run that deleted, and every run that could have and took nothing, oldest first,
-    with how many titles it took and their size. A dry run and a blocked run could not, and a
-    title a run only said it would delete is not counted. A deletion once recorded stays a
+    with how many titles it took and their size. A dry run, a blocked run and a run capped at
+    no titles could not, and a title a run only said it would delete is not counted. A deletion once recorded stays a
     run's own, at the time it was made, whatever a later copy of the run says of its mode or
     its time: Deleted counts it too. ``unsized`` is how many had no size recorded."""
     rows = con.execute(
-        "SELECT r.library, COALESCE(MIN(a.at), r.generated_at) generated_at, COUNT(a.id) n,"
-        " COALESCE(SUM(a.size_gb), 0.0) gb, COUNT(a.id) - COUNT(a.size_gb) unsized"
+        "SELECT r.library, r.document_id, COALESCE(MIN(a.at), r.generated_at) generated_at,"
+        " COUNT(a.id) n, COALESCE(SUM(a.size_gb), 0.0) gb, COUNT(a.id) - COUNT(a.size_gb) unsized"
         " FROM runs r LEFT JOIN actions a ON a.library = r.library AND a.run_key = r.run_key"
         " AND a.kind = 'deleted' GROUP BY r.library, r.run_key"
-        " HAVING COUNT(a.id) > 0 OR (r.mode = 'act' AND r.blocks IN ('[]', ''))"
+        " HAVING COUNT(a.id) > 0 OR (r.mode = 'act' AND r.cap > 0 AND r.blocks IN ('[]', ''))"
     )
     out = [dict(r) | {"at": moment(r["generated_at"])} for r in rows]
-    return sorted((r for r in out if r["at"]), key=lambda r: r["at"])
+    # two runs at one instant are in the order their documents came, as `latest_doc` has them
+    return sorted((r for r in out if r["at"]), key=lambda r: (r["at"], r["document_id"]))
 
 
 def library(con: sqlite3.Connection) -> list[dict[str, Any]]:
@@ -132,9 +141,7 @@ def each_run(runs: list[dict[str, Any]], tz: str) -> dict[str, Any]:
         said = ""
         if shown:
             last = shown[-1]
-            took = (
-                f"freed {gb(last['gb'])} ({titles(last['n'])})" if last["n"] else "deleted nothing"
-            )
+            took = f"freed {gb(last['gb'])} ({counted(last)})" if last["n"] else "deleted nothing"
             said = f"The {'last' if len(shown) > 1 else 'only'} run, on {dmy(last['at'], zone)}, {took}"
             if len(shown) > 1:
                 some = sum(1 for r in shown if r["n"])
@@ -148,12 +155,12 @@ def each_run(runs: list[dict[str, Any]], tz: str) -> dict[str, Any]:
             join=True,
         )
         for point, r in zip(one["points"], shown):  # both oldest first
-            point["label"] = f"{dmy(r['at'], zone)} · {gb(r['gb'])} · {titles(r['n'])}"
+            point["label"] = f"{dmy(r['at'], zone)} · {gb(r['gb'])} · {counted(r)}"
         panels.append(one)
     note = (
         "Each point is a run that was free to delete, at the size of the titles it took; one"
-        " that took nothing is a point at 0. A dry run and a blocked run are left out. The last"
-        f" {RUNS} runs of each library at most."
+        " that took nothing is a point at 0. A dry run, a blocked run and a run capped at no"
+        f" titles are left out. The last {RUNS} runs of each library at most."
     )
     return fk.trend("Freed each run", [], note=note, empty=empty) | {"panels": panels}
 
@@ -161,9 +168,10 @@ def each_run(runs: list[dict[str, Any]], tz: str) -> dict[str, Any]:
 def against(con: sqlite3.Connection) -> dict[str, Any]:
     """How often a person overruled the judge, each way, beside how often they let it stand.
     A press is set against the verdict the title had when it was made, as `lists.answers` sets
-    it. A Keep counts while it stands. A Delete instead counts while it stands on a title
-    that carries no cleanup-keep, which would win, and once the title went while it stood:
-    the tag goes with the title, and the next read closes the press."""
+    it. A Keep counts while it stands. A Delete instead counts while it stands on a title no
+    tag protects, and once the title has gone with the judge never having proposed to delete
+    it since: then only the mark can have sent it. The tag goes with the title and a read
+    closes the press, before or after the run's report is written."""
     proposed = dict(
         con.execute(
             "SELECT verdict, COUNT(DISTINCT library || ':' || item_id) FROM verdicts"
@@ -178,10 +186,12 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
             " AND ((t.action = 'keep' AND v.verdict = 'delete' AND t.undone_at IS NULL)"
             " OR (t.action = 'delete' AND v.verdict = 'keep' AND CASE WHEN t.undone_at IS NULL"
             " THEN NOT EXISTS (SELECT 1 FROM catalogue c WHERE c.library = t.library"
-            """ AND c.id = t.item_id AND c.tags LIKE '%"cleanup-keep"%')"""
+            f" AND c.id = t.item_id AND ({PROTECTED}))"
             " ELSE EXISTS (SELECT 1 FROM actions a WHERE a.library = t.library"
-            " AND a.item_id = t.item_id AND a.kind = 'deleted' AND a.at >= t.at"
-            " AND a.at <= t.undone_at) END)) GROUP BY t.action"
+            " AND a.item_id = t.item_id AND a.kind = 'deleted' AND a.at >= t.at)"
+            " AND NOT EXISTS (SELECT 1 FROM verdicts j WHERE j.library = t.library"
+            " AND j.item_id = t.item_id AND j.by = 'judge' AND j.verdict = 'delete'"
+            " AND j.id > v.id) END)) GROUP BY t.action"
         ).fetchall()
     )
     # reviews holds one row a title; a Keep that still stands wins over a pass left beside it

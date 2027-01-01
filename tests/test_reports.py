@@ -9,22 +9,24 @@ with Prettier afterwards."""
 
 import pytest
 from curator import reports
+from curator.arr import ALLOW_TAGS
 from test_phone import same
 
 GENERATED = "2026-11-16T09:00:00Z"  # stands in for when the answer was built, which is now
 TZ = "Europe/London"
 FILM_1, FILM_2, FILM_3 = (f"2026-03-{day}T08:30:00+00:00" for day in ("07", "14", "21"))
 TV_0, TV_1 = "2026-02-21T09:30:00+00:00", "2026-03-07T09:30:00+00:00"
-RUNS = [  # library, key, mode, when, blocks
-    ("film", "dry-1", "dry-run", "2026-03-01T08:00:00+00:00", "[]"),
-    ("film", "act-1", "act", FILM_1, "[]"),
-    ("film", "act-2", "act", FILM_2, "[]"),
-    ("film", "blocked", "act", "2026-03-17T08:30:00+00:00", '["Too many titles to delete"]'),
-    ("film", "act-3", "act", FILM_3, "[]"),
+RUNS = [  # library, key, mode, when, blocks, cap
+    ("film", "dry-1", "dry-run", "2026-03-01T08:00:00+00:00", "[]", 10),
+    ("film", "act-1", "act", FILM_1, "[]", 10),
+    ("film", "act-2", "act", FILM_2, "[]", 10),
+    ("film", "blocked", "act", "2026-03-17T08:30:00+00:00", '["Too many titles to delete"]', 10),
+    ("film", "capped", "act", "2026-03-18T08:30:00+00:00", "[]", 0),  # at most 0 titles a run
+    ("film", "act-3", "act", FILM_3, "[]", 10),
     # published as a run that deleted, then a week on as a dry run: what it took is still gone
-    ("tv", "again", "dry-run", "2026-02-28T09:30:00+00:00", "[]"),
-    ("tv", "act-1", "act", TV_1, "[]"),
-    ("tv", "act-2", "act", "2026-06-06T23:30:00+00:00", "[]"),  # the 7th in London, in summer time
+    ("tv", "again", "dry-run", "2026-02-28T09:30:00+00:00", "[]", 10),
+    ("tv", "act-1", "act", TV_1, "[]", 10),
+    ("tv", "act-2", "act", "2026-06-06T23:30:00+00:00", "[]", 10),  # the 7th in London, in summer
 ]
 ACTIONS = [  # library, id, kind, title, GB, run, when
     (
@@ -82,6 +84,7 @@ VERDICTS = [  # library, id, section, verdict, by, first seen, the document that
     ),  # it changed its mind
     ("film", 902, "kept", "keep", "judge", FIRST, None),
     ("film", 903, "kept", "keep", "judge", FIRST, None),
+    ("film", 903, "going", "delete", "judge", "2026-03-04T08:00:00+00:00", None),  # of its own
     ("film", 110, "going", "delete", "judge", FIRST, 1),
     # written before the press on document 2, and received after it
     ("film", 110, "kept", "keep", "judge", "2026-03-02T09:00:00+00:00", 3),
@@ -90,6 +93,7 @@ VERDICTS = [  # library, id, section, verdict, by, first seen, the document that
     ("tv", 201, "going", "delete", "judge", "2026-03-01T09:00:00+00:00", None),
 ]
 PRESSED = "2026-03-02T10:00:00Z"
+GONE = "tag removed outside this app"
 TAPS = [  # library, id, page, action, confirmed, at, undone, its note, the document pressed on
     ("film", 101, "week", "keep", 1, PRESSED, None, "", None),
     ("film", 101, "week", "keep", 1, "2026-03-03T10:00:00Z", None, "", None),  # twice: one title
@@ -99,19 +103,9 @@ TAPS = [  # library, id, page, action, confirmed, at, undone, its note, the docu
     ("film", 106, "week", "keep", 1, PRESSED, None, "", None),  # no verdict of the judge's
     ("film", 107, "week", "keep", 1, PRESSED, None, "", None),  # while it meant to delete
     ("film", 107, "week", "delete", 1, "2026-03-20T10:00:00Z", None, "", None),  # once it kept
-    # the run took it, and the next read closed the press: its tag went with the title
-    (
-        "film",
-        902,
-        "week",
-        "delete",
-        1,
-        PRESSED,
-        "2026-03-07T12:23:00Z",
-        "tag removed outside this app",
-        None,
-    ),
-    # taken back, and deleted later all the same: not this press's doing
+    # the run took it, and a read closed the press before the run's report was written at 08:30
+    ("film", 902, "week", "delete", 1, PRESSED, "2026-03-07T06:23:00Z", GONE, None),
+    # taken back; the judge then proposed to delete it itself, and the run took it
     ("film", 903, "week", "delete", 1, PRESSED, "2026-03-02T10:05:00Z", "undone", None),
     ("film", 110, "week", "keep", 1, PRESSED, None, "", 2),
     ("film", 111, "week", "keep", 1, PRESSED, None, "", 2),
@@ -128,15 +122,22 @@ REVIEWS = [  # library, id, mark, section
 ]
 
 
+def add_runs(con, runs, document=1):
+    con.executemany(
+        "INSERT INTO runs (library, run_key, run_id, document_id, version, mode, generated_at,"
+        " received_at, next_run_at, cap, blocks, going_n, going_gb, later_n, kept_n, needs_n,"
+        " deleted_n, deleted_gb, summary) VALUES (?, ?, ?, ?, 2, ?, ?, ?, '', ?, ?, 0, 0, 0, 0,"
+        " 0, 0, 0, '{}')",
+        [
+            (lib, key, key, document, mode, at, at, cap, blocks)
+            for lib, key, mode, at, blocks, cap in runs
+        ],
+    )
+
+
 def seed(db):
     with db.tx() as con:
-        con.executemany(
-            "INSERT INTO runs (library, run_key, run_id, document_id, version, mode, generated_at,"
-            " received_at, next_run_at, cap, blocks, going_n, going_gb, later_n, kept_n, needs_n,"
-            " deleted_n, deleted_gb, summary) VALUES (?, ?, ?, 1, 2, ?, ?, ?, '', 0, ?, 0, 0,"
-            " 0, 0, 0, 0, 0, '{}')",
-            [(lib, key, key, mode, at, at, blocks) for lib, key, mode, at, blocks in RUNS],
-        )
+        add_runs(con, RUNS)
         con.executemany(
             "INSERT INTO actions (library, item_id, kind, title, size_gb, run_key, at)"
             " VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -169,6 +170,11 @@ def seed(db):
 def built(db):
     with db.tx() as con:
         return {s["title"]: s for s in reports.build(con, tz=TZ)}
+
+
+@pytest.fixture(autouse=True)
+def london(monkeypatch):
+    monkeypatch.setenv("CURATOR_TZ", TZ)  # before `env` builds the app: the fixture's days are its
 
 
 @pytest.fixture
@@ -212,11 +218,11 @@ def test_each_run_is_a_point_in_its_library_and_a_dry_or_blocked_run_is_none(see
     assert [(p["at"], p["value"], p["label"]) for p in film["points"]] == [
         ("2026-03-07T08:30:00Z", 100.5, "7 Mar 2026 · 100.5 GB · 2 titles"),
         ("2026-03-14T08:30:00Z", 0.0, "14 Mar 2026 · 0.0 GB · 0 titles"),
-        ("2026-03-21T08:30:00Z", 1200.0, "21 Mar 2026 · 1.20 TB · 2 titles"),
+        ("2026-03-21T08:30:00Z", 1200.0, "21 Mar 2026 · 1.20 TB · 2 titles, 1 with no size"),
     ]
     assert film["line"]["points"] == [{"at": p["at"], "value": p["value"]} for p in film["points"]]
     assert film["sentence"] == (
-        "The last run, on 21 Mar 2026, freed 1.20 TB (2 titles);"
+        "The last run, on 21 Mar 2026, freed 1.20 TB (2 titles, 1 with no size);"
         " 2 of the 3 runs shown deleted something."
     )
     # a point is at its instant, and is named for its day where the app is
@@ -235,7 +241,24 @@ def test_a_chart_shows_a_librarys_latest_runs(seeded, monkeypatch):
     monkeypatch.setattr(reports, "RUNS", 1)
     film, _ = built(seeded[0])["Freed each run"]["panels"]
     assert [p["at"] for p in film["points"]] == ["2026-03-21T08:30:00Z"]
-    assert film["sentence"] == "The only run, on 21 Mar 2026, freed 1.20 TB (2 titles)."
+    assert film["sentence"] == (
+        "The only run, on 21 Mar 2026, freed 1.20 TB (2 titles, 1 with no size)."
+    )
+
+
+def test_runs_at_one_instant_are_in_the_order_their_documents_came(seeded):
+    db = seeded[0]
+    at = "2026-07-04T09:30:00+00:00"
+    with db.tx() as con:
+        add_runs(con, [("tv", "z-first", "act", at, "[]", 10)], document=5)
+        add_runs(con, [("tv", "a-second", "act", at, "[]", 10)], document=6)
+        con.execute(
+            "INSERT INTO actions (library, item_id, kind, title, size_gb, run_key, at)"
+            " VALUES ('tv', 909, 'deleted', 'Tied for Last', 30.0, 'a-second', ?)",
+            (at,),
+        )
+    _, tv = built(db)["Freed each run"]["panels"]
+    assert tv["sentence"].startswith("The last run, on 4 Jul 2026, freed 30.0 GB (1 title);")
 
 
 def test_a_library_with_no_run_free_to_delete_says_so(seeded):
@@ -246,16 +269,17 @@ def test_a_library_with_no_run_free_to_delete_says_so(seeded):
 
 def test_against_the_judge_counts_titles_by_the_verdict_held_at_the_press(seeded):
     assert tiles(built(seeded[0])["You against the judge"]) == [
-        ("Kept by you", "4", "of 7 it proposed to delete"),  # 101, 107, 110 and 111
+        ("Kept by you", "4", "of 8 it proposed to delete"),  # 101, 107, 110 and 111
         ("Deleted by you", "3", "of 6 it proposed to keep"),  # 104, 107 and 902
         ("Let go by you", "2", "reviewed and left to go"),  # 103 and 201
     ]
 
 
-def test_a_delete_mark_under_a_keep_tag_is_no_deletion(seeded):
-    seeded[0].run(  # 104 is marked for deletion; a cleanup-keep added on the allow list wins
+@pytest.mark.parametrize("tag", ALLOW_TAGS)
+def test_a_delete_mark_under_a_tag_that_protects_is_no_deletion(seeded, tag):
+    seeded[0].run(  # 104 is marked for deletion; a tag that protects it wins in both engines
         "UPDATE catalogue SET id = 104, tags = ? WHERE library = 'film' AND id = 1",
-        '["cleanup-eligible", "cleanup-keep"]',
+        f'["cleanup-eligible", "{tag}"]',
     )
     assert tiles(built(seeded[0])["You against the judge"])[1][:2] == ("Deleted by you", "2")
 
