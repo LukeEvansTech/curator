@@ -46,7 +46,7 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
     clients: dict[str, TagClient],
     week_view: Callable[..., dict],
     shown: dict[str, Any],
-    live_cache: dict,
+    forget: Callable[[str], None],
 ) -> None:
     """Add the API's routes to the app that serves the pages."""
     gb, when, day = shown["gb"], shown["when"], shown["day"]
@@ -275,7 +275,7 @@ def attach(  # pylint: disable=too-many-arguments,too-many-positional-arguments,
         except ArrError as exc:
             return refused(502, f"Not done: {exc}")
         finally:
-            live_cache.pop(library, None)
+            forget(library)
         seen = views()
         return {
             "ok": True,
