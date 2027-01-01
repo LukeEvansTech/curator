@@ -32,14 +32,14 @@
     {
       "kind": "trend",
       "title": "Freed each run",
-      "note": "Each point is a run that was free to delete, at the size of the titles it took; one that took nothing is a point at 0. A dry run, a blocked run and a run capped at no titles are left out. The last 26 runs of each library at most.",
-      "empty": "No run has been free to delete yet.",
+      "note": "Each point is a run, at the size of the titles it took; one that took nothing is a point at 0. A dry run, a blocked run and a run capped at no titles could not delete and are left out. The last 26 runs of each library at most.",
+      "empty": "No run that could delete has been published yet.",
       "panels": [
         {
           "title": "Films (GB)",
           "sentence": "The last run, on 21 Mar 2026, freed 1.20 TB (2 titles, 1 with no size); 2 of the 3 runs shown deleted something.",
           "tone": "plain",
-          "emptyText": "No run has been free to delete yet.",
+          "emptyText": "No run that could delete has been published yet.",
           "points": [
             {
               "at": "2026-03-07T08:30:00Z",
@@ -97,7 +97,7 @@
           "title": "TV (GB)",
           "sentence": "The last run, on 7 Jun 2026, deleted nothing; 2 of the 3 runs shown deleted something.",
           "tone": "plain",
-          "emptyText": "No run has been free to delete yet.",
+          "emptyText": "No run that could delete has been published yet.",
           "points": [
             {
               "at": "2026-02-21T09:30:00Z",

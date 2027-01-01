@@ -38,8 +38,10 @@ PRESSED = (
     " AND CASE WHEN x.first_document IS NULL OR t.document_id IS NULL THEN x.first_seen <= t.at"
     " ELSE x.first_document <= t.document_id END"
 )
-# A title's cached tags hold one that protects it: both engines let such a tag win over a mark.
-PROTECTED = " OR ".join(f"""c.tags LIKE '%"{tag}"%'""" for tag in ALLOW_TAGS)
+# The tags that win over a mark for deletion in both engines: the allow list's, and the
+# engines' own record that a person dismissed the proposal.
+VETO = (*ALLOW_TAGS, "cleanup-dismissed")
+PROTECTED = " OR ".join(f"""c.tags LIKE '%"{tag}"%'""" for tag in VETO)
 
 
 def titles(n: int) -> str:
@@ -52,7 +54,7 @@ def counted(run: dict[str, Any]) -> str:
 
 
 def acted(con: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Every run that deleted, and every run that could have and took nothing, oldest first,
+    """Every run that deleted, and every other run in act mode that took nothing, oldest first,
     with how many titles it took and their size. A dry run, a blocked run and a run capped at
     no titles could not, and a title a run only said it would delete is not counted. A deletion once recorded stays a
     run's own, at the time it was made, whatever a later copy of the run says of its mode or
@@ -134,7 +136,7 @@ def each_run(runs: list[dict[str, Any]], tz: str) -> dict[str, Any]:
     """What each run freed, a chart a library. ``fk.trend`` words a value with no unit, so the
     sentence and each point's words are written here, in GB and titles."""
     zone = ZoneInfo(tz)
-    empty = "No run has been free to delete yet."
+    empty = "No run that could delete has been published yet."
     panels = []
     for lib in LIBRARIES:
         shown = [r for r in runs if r["library"] == lib][-RUNS:]
@@ -158,9 +160,9 @@ def each_run(runs: list[dict[str, Any]], tz: str) -> dict[str, Any]:
             point["label"] = f"{dmy(r['at'], zone)} · {gb(r['gb'])} · {counted(r)}"
         panels.append(one)
     note = (
-        "Each point is a run that was free to delete, at the size of the titles it took; one"
-        " that took nothing is a point at 0. A dry run, a blocked run and a run capped at no"
-        f" titles are left out. The last {RUNS} runs of each library at most."
+        "Each point is a run, at the size of the titles it took; one that took nothing is a"
+        " point at 0. A dry run, a blocked run and a run capped at no titles could not delete"
+        f" and are left out. The last {RUNS} runs of each library at most."
     )
     return fk.trend("Freed each run", [], note=note, empty=empty) | {"panels": panels}
 
@@ -192,7 +194,11 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
             " WHERE a.library = t.library AND a.item_id = t.item_id AND a.kind = 'deleted'"
             " AND a.at >= t.at AND NOT EXISTS (SELECT 1 FROM verdicts j"
             " WHERE j.library = t.library AND j.item_id = t.item_id AND j.by = 'judge'"
-            " AND j.verdict = 'delete' AND j.id > v.id AND j.first_seen <= a.at)) END))"
+            " AND j.verdict = 'delete' AND j.id > v.id AND j.first_seen <= a.at))"
+            # and it was the last mark before the title went: a later one sent it instead
+            " AND NOT EXISTS (SELECT 1 FROM taps n WHERE n.library = t.library"
+            " AND n.item_id = t.item_id AND n.action = 'delete' AND n.added = 1"
+            " AND n.confirmed = 1 AND n.id > t.id) END))"
             " GROUP BY t.action"
         ).fetchall()
     )

@@ -9,7 +9,6 @@ with Prettier afterwards."""
 
 import pytest
 from curator import reports
-from curator.arr import ALLOW_TAGS
 from test_phone import same
 
 GENERATED = "2026-11-16T09:00:00Z"  # stands in for when the answer was built, which is now
@@ -261,10 +260,12 @@ def test_runs_at_one_instant_are_in_the_order_their_documents_came(seeded):
     assert tv["sentence"].startswith("The last run, on 4 Jul 2026, freed 30.0 GB (1 title);")
 
 
-def test_a_library_with_no_run_free_to_delete_says_so(seeded):
+def test_a_library_with_no_run_that_could_delete_says_so(seeded):
     seeded[0].run("DELETE FROM runs WHERE library = 'tv'")
     _, tv = built(seeded[0])["Freed each run"]["panels"]
-    assert tv["points"] == [] and tv["emptyText"] == "No run has been free to delete yet."
+    assert (
+        tv["points"] == [] and tv["emptyText"] == "No run that could delete has been published yet."
+    )
 
 
 def test_against_the_judge_counts_titles_by_the_verdict_held_at_the_press(seeded):
@@ -302,14 +303,37 @@ def test_a_deletion_is_credited_to_the_press_that_stood_and_to_no_other(seeded):
             " VALUES ('film', 902, 'going', 'delete', 'judge', '', '', '', 0, '', '', ?, ?)",
             ("2026-05-01T08:00:00+00:00", "2026-05-01T08:00:00+00:00"),
         )
+        # 113: its mark was taken off in the service; it went later by a mark from Needs you,
+        # when the judge's verdict was no longer the one that stood
+        for section, verdict, by, seen in (
+            ("kept", "keep", "judge", FIRST),
+            ("needs_you", "review", "engine", "2026-03-04T08:00:00+00:00"),
+        ):
+            con.execute(
+                "INSERT INTO verdicts (library, item_id, section, verdict, by, reason,"
+                " proposed_at, due_at, simulated, first_run, last_run, first_seen, last_seen)"
+                " VALUES ('film', 113, ?, ?, ?, '', '', '', 0, '', '', ?, ?)",
+                (section, verdict, by, seen, seen),
+            )
+        for at, undone in ((PRESSED, "2026-03-03T06:23:00Z"), ("2026-03-05T10:00:00Z", None)):
+            con.execute(
+                "INSERT INTO taps (library, item_id, page, action, tag, added, at, undone_at,"
+                " undo_note) VALUES ('film', 113, 'week', 'delete', 'cleanup-eligible', 1, ?, ?, ?)",
+                (at, undone, GONE if undone else ""),
+            )
+        con.execute(
+            "INSERT INTO actions (library, item_id, kind, title, size_gb, run_key, at)"
+            " VALUES ('film', 113, 'deleted', 'Sent From Needs You', 1.0, 'act-1', ?)",
+            (FILM_1,),
+        )
     assert tiles(built(db)["You against the judge"])[1] == (
         "Deleted by you",
-        "3",  # 104, 107 and 902 still, and not 112
-        "of 7 it proposed to keep",
+        "3",  # 104, 107 and 902 still, and neither 112 nor 113
+        "of 8 it proposed to keep",
     )
 
 
-@pytest.mark.parametrize("tag", ALLOW_TAGS)
+@pytest.mark.parametrize("tag", reports.VETO)
 def test_a_delete_mark_under_a_tag_that_protects_is_no_deletion(seeded, tag):
     seeded[0].run(  # 104 is marked for deletion; a tag that protects it wins in both engines
         "UPDATE catalogue SET id = 104, tags = ? WHERE library = 'film' AND id = 1",
