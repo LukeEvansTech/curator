@@ -200,6 +200,14 @@ def test_space_freed_counts_real_deletions_only(seeded):
     ]
 
 
+def test_space_freed_says_since_when(seeded):
+    note = built(seeded[0])["Space freed"]["note"]
+    assert note.startswith("What the runs took since 21 Feb 2026. A dry run")  # not the dry run
+    seeded[0].run("DELETE FROM actions")
+    note = built(seeded[0])["Space freed"]["note"]
+    assert note.startswith("What the runs took. A dry run")
+
+
 def test_deletions_with_no_library_listed_say_so(seeded):
     seeded[0].run("DELETE FROM catalogue")
     assert tiles(built(seeded[0])["Space freed"])[-1] == (

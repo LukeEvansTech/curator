@@ -4,7 +4,7 @@
     {
       "kind": "stats",
       "title": "Space freed",
-      "note": "What the runs took. A dry run deleted nothing and is not counted. The library is the titles Radarr and Sonarr last listed with a file. 1 title went with no size recorded, so more was freed than this.",
+      "note": "What the runs took since 21 Feb 2026. A dry run deleted nothing and is not counted. The library is the titles Radarr and Sonarr last listed with a file. 1 title went with no size recorded, so more was freed than this.",
       "empty": "No run has deleted anything, and no title with a file is listed.",
       "items": [
         {

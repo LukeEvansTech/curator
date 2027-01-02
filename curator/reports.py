@@ -57,9 +57,10 @@ def counted(run: dict[str, Any]) -> str:
 def acted(con: sqlite3.Connection) -> list[dict[str, Any]]:
     """Every run that deleted, and every other run in act mode that took nothing, oldest first,
     with how many titles it took and their size. A dry run, a blocked run and a run capped at
-    no titles could not, and a title a run only said it would delete is not counted. A deletion once recorded stays a
-    run's own, at the time it was made, whatever a later copy of the run says of its mode or
-    its time: Deleted counts it too. ``unsized`` is how many had no size recorded."""
+    no titles could not, and a title a run only said it would delete is not counted. A deletion
+    once recorded stays a run's own, at the time it was made, whatever a later copy of the run
+    says of its mode or its time: Deleted counts it too. ``unsized`` is how many had no size
+    recorded."""
     rows = con.execute(
         "SELECT r.library, r.document_id, COALESCE(MIN(a.at), r.generated_at) generated_at,"
         " COUNT(a.id) n, COALESCE(SUM(a.size_gb), 0.0) gb, COUNT(a.id) - COUNT(a.size_gb) unsized"
@@ -95,7 +96,7 @@ def library(con: sqlite3.Connection) -> list[dict[str, Any]]:
     return out
 
 
-def space(runs: list[dict[str, Any]], held: list[dict[str, Any]]) -> dict[str, Any]:
+def space(runs: list[dict[str, Any]], held: list[dict[str, Any]], tz: str) -> dict[str, Any]:
     """The tiles: what the runs have freed, in all and for each library, and what is still held."""
 
     def freed(some: list[dict[str, Any]]) -> tuple[str, int]:
@@ -113,8 +114,10 @@ def space(runs: list[dict[str, Any]], held: list[dict[str, Any]]) -> dict[str, A
         if held:
             still = gb(sum(t["size"] for t in held)), f"{titles(len(held))} with a file"
         tiles.append(("Still in the library", *still))
+    first = next((r["at"] for r in runs if r["n"]), None)  # oldest first
+    since = f" since {dmy(first, ZoneInfo(tz))}" if first else ""
     note = (
-        "What the runs took. A dry run deleted nothing and is not counted. The library is the"
+        f"What the runs took{since}. A dry run deleted nothing and is not counted. The library is the"
         " titles Radarr and Sonarr last listed with a file."
     )
     unsized = sum(r["unsized"] for r in runs)
@@ -290,7 +293,7 @@ def build(con: sqlite3.Connection, *, tz: str = "UTC") -> list[dict[str, Any]]:
     """Every section, the most telling first, each read on the one connection ``mount`` gives."""
     runs, held = acted(con), library(con)
     return [
-        space(runs, held),
+        space(runs, held, tz),
         each_run(runs, tz),
         against(con),
         by_genre(held),
