@@ -329,6 +329,14 @@ def test_a_delete_mark_under_a_tag_that_protects_is_no_deletion(seeded, tag):
     assert tiles(built(seeded[0])["You against the judge"])[1][:2] == ("Deleted by you", "2")
 
 
+@pytest.mark.parametrize("tag", reports.VETO)
+def test_a_title_let_go_and_then_protected_is_not_let_go(seeded, tag):
+    seeded[0].run(  # 103 was seen and left to go; then the service was given a tag that keeps it
+        "UPDATE catalogue SET id = 103, tags = ? WHERE library = 'film' AND id = 1", f'["{tag}"]'
+    )
+    assert tiles(built(seeded[0])["You against the judge"])[2][:2] == ("Let go by you", "1")
+
+
 def test_deletions_with_no_size_are_counted_and_said(seeded):
     assert built(seeded[0])["Space freed"]["note"].endswith(
         " 1 title went with no size recorded, so more was freed than this."

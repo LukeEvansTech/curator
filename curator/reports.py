@@ -42,7 +42,11 @@ PRESSED = (
 # engines' own record that a person dismissed the proposal.
 VETO = (*ALLOW_TAGS, "cleanup-dismissed")
 GONE = "tag removed outside this app"  # the note `allow.reconcile` closes a press with
-PROTECTED = " OR ".join(f"""c.tags LIKE '%"{tag}"%'""" for tag in VETO)
+# A title, by its alias, that no such tag protected at the last read of the library.
+UNPROTECTED = (
+    "NOT EXISTS (SELECT 1 FROM catalogue c WHERE c.library = {0}.library AND c.id = {0}.item_id"  # nosec B608
+    " AND (" + " OR ".join(f"""c.tags LIKE '%"{tag}"%'""" for tag in VETO) + "))"
+)
 
 
 def titles(n: int) -> str:
@@ -192,8 +196,7 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
             " WHERE t.added = 1 AND t.confirmed = 1 AND v.by = 'judge'"
             " AND ((t.action = 'keep' AND v.verdict = 'delete' AND t.undone_at IS NULL)"
             " OR (t.action = 'delete' AND v.verdict = 'keep' AND CASE WHEN t.undone_at IS NULL"
-            " THEN NOT EXISTS (SELECT 1 FROM catalogue c WHERE c.library = t.library"
-            f" AND c.id = t.item_id AND ({PROTECTED}))"
+            f" THEN {UNPROTECTED.format('t')}"
             f" ELSE t.undo_note = '{GONE}' AND EXISTS (SELECT 1 FROM actions a"
             " WHERE a.library = t.library AND a.item_id = t.item_id AND a.kind = 'deleted'"
             # as instants: a press is stamped ...Z and a deletion ...+00:00, to the microsecond
@@ -201,12 +204,14 @@ def against(con: sqlite3.Connection) -> dict[str, Any]:
             " GROUP BY t.action"
         ).fetchall()
     )
-    # reviews holds one row a title; a Keep that still stands wins over a pass left beside it
+    # reviews holds one row a title; a Keep that still stands, or a tag that protects the title,
+    # wins over a pass left beside it
     let_go = con.execute(
         "SELECT COUNT(*) FROM reviews r"  # nosec B608
         f" JOIN verdicts v ON v.id = {LATEST.format('r', '')}"
         " WHERE r.mark = 'pass' AND r.section IN ('going', 'later')"
-        " AND v.by = 'judge' AND v.verdict = 'delete' AND NOT EXISTS (SELECT 1 FROM taps k"
+        f" AND v.by = 'judge' AND v.verdict = 'delete' AND {UNPROTECTED.format('r')}"
+        " AND NOT EXISTS (SELECT 1 FROM taps k"
         " WHERE k.library = r.library AND k.item_id = r.item_id AND k.action = 'keep'"
         " AND k.added = 1 AND k.confirmed = 1 AND k.undone_at IS NULL)"
     ).fetchone()[0]
